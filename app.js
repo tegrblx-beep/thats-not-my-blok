@@ -16,8 +16,9 @@ const B=(t,f,c)=>E('button',{class:c,onclick:f},t),HB=(t,f,c)=>HOST?B(t,f,c):nul
 const img=(id,c='')=>IM[id]?E('img',{class:'im '+c,src:IM[id]}):E('div',{class:'im ph '+c},'?');
 const CK=(v,f)=>E('input',{type:'checkbox',checked:v,disabled:!HOST,onchange:e=>f(e.target.checked)});
 function pick(cb){const o=E('div',{class:'ov',onclick:e=>{if(e.target==o)o.remove()}}),f=E('input',{type:'file',accept:'image/*',hidden:true,onchange:async e=>{const x=e.target.files[0];if(x){try{const id=await up(x);o.remove();cb(id)}catch(err){toast('Upload failed: '+(err.code||err.message))}}}});
- o.append(E('div',{class:'box'},E('h3',{},'Pick image (previous ones are saved)'),B('Upload new',()=>f.click(),'pri'),f,E('div',{class:'grid'},Object.keys(IM).map(id=>E('img',{class:'im big',src:IM[id],onclick:()=>{o.remove();cb(id)}}))),B('Close',()=>o.remove())));document.body.append(o)}
-const preSel=(k,cb)=>HOST&&PRE.some(p=>p.k==k)?E('select',{onchange:e=>{if(e.target.value)cb(e.target.value)}},E('option',{value:''},'Presets…'),PRE.filter(p=>p.k==k).map(p=>E('option',{value:p.v},p.v.replace(/\n/g,' / ').slice(0,40)))):null;
+ o.append(E('div',{class:'box'},E('h3',{},'Pick image (previous ones are saved)'),B('Upload new',()=>f.click(),'pri'),f,E('div',{class:'grid'},Object.keys(IM).map(id=>E('div',{style:'position:relative'},E('img',{class:'im big',src:IM[id],onclick:()=>{o.remove();cb(id)}}),E('button',{class:'x',style:'position:absolute;top:0;right:0',onclick:e=>{e.stopPropagation();if(confirm('Delete this saved image?')){delete IM[id];db.doc('img/'+id).delete();o.remove();pick(cb)}}},'✕')))),B('Close',()=>o.remove())));document.body.append(o)}
+const preSel=(k,cb)=>HOST&&PRE.some(p=>p.k==k)?B('Presets…',()=>presets(k,cb)):null;
+function presets(k,cb){const o=E('div',{class:'ov',onclick:e=>{if(e.target==o)o.remove()}});o.append(E('div',{class:'box'},E('h3',{},'Presets (tap to use, ✕ to remove)'),PRE.filter(p=>p.k==k).map(p=>E('div',{class:'row'},E('button',{onclick:()=>{o.remove();cb(p.v)}},p.v.replace(/\n/g,' / ').slice(0,50)),B('✕',()=>{db.doc('pre/'+p.id).delete();PRE=PRE.filter(x=>x.id!=p.id);o.remove();presets(k,cb)},'x'))),B('Close',()=>o.remove())));document.body.append(o)}
 
 /* ---------- auth ---------- */
 function authView(){let u,p;const go=async reg=>{const n=u.value.trim(),h=await hash(p.value);if(!n||!p.value)return toast('Fill both fields');if(n.toLowerCase()==HOSTN){if(reg)return toast('That name is reserved');try{await firebase.auth().signInWithEmailAndPassword(HOSTN+'@blok.game',p.value)}catch(e){return toast('Wrong name or password')}return login(HOSTN)}
@@ -44,14 +45,15 @@ function chatView(ch,o={}){const list=E('div',{class:'list'},MSG.filter(m=>m.ch=
 
 /* ---------- gate ---------- */
 const chans=()=>[{id:'main',label:'Gate'},...S.gate.chans.map(c=>({id:c.id,label:c.label,type:'blok',img:c.img})),...CALLS.filter(c=>c.st=='on'||(c.st=='end'&&c.end>Date.now())).map(c=>({id:'c'+c.id,label:'Call '+c.num,type:'call',c,ended:c.st=='end'}))];
-function startRound(){const d=S.gate.draft;M('gate',g=>{g.n++;const nm=((d.req||'').split('\n')[0]||d.id||'Blok '+g.n).trim();g.round={n:g.n,img:d.img||'',id:d.id||'',req:d.req||'',nm,vote:false,closed:false};g.chans.push({id:'b'+g.n,label:nm,img:d.img||''})});
- [['id',d.id],['req',d.req]].forEach(([k,v])=>v&&!PRE.some(p=>p.k==k&&p.v==v)&&db.collection('pre').doc().set({k,v}));sub='b'+S.gate.n;draw()}
+function startRound(){const d=S.gate.draft;M('gate',g=>{g.n++;const nm=(d.nm||(d.req||'').split('\n')[0]||d.id||'Blok '+g.n).trim();g.round={n:g.n,img:d.img||'',id:d.id||'',req:d.req||'',nm,vote:false,closed:false};g.chans.push({id:'b'+g.n,label:nm,img:d.img||''})});
+ [['nm',d.nm],['id',d.id],['req',d.req]].forEach(([k,v])=>v&&!PRE.some(p=>p.k==k&&p.v==v)&&db.collection('pre').doc().set({k,v}));sub='b'+S.gate.n;draw()}
 function gateView(){const G=S.gate,r=G.round,d=G.draft,cs=chans(),cur=cs.find(c=>c.id==sub)||cs[0];
  const bar=E('div',{class:'tabs sub'},cs.map(c=>E('button',{class:c.id==cur.id?'on':'',onclick:()=>{sub=c.id;draw()}},c.label)));
  if(cur.id!='main'){const c=cur.c;return E('div',{},bar,E('div',{class:'row'},E('b',{},cur.label),cur.type=='call'&&!cur.ended&&(HOST||c.by==ME.name)&&B('📵 Hang up',()=>db.doc('calls/'+c.id).update({st:'end',end:Date.now()+60000}),'pri'),cur.type=='blok'&&HB('Remove tab',()=>M('gate',g=>g.chans=g.chans.filter(x=>x.id!=cur.id)),'x')),chatView(cur.id,cur))}
  const mine=VOTES.find(v=>v.id==ME.name.toLowerCase()&&r&&v.r==r.n),cnt=c=>VOTES.filter(v=>r&&v.r==r.n&&v.c==c).length;
  return E('div',{},bar,
   HOST&&E('div',{class:'card'},E('h3',{},'Next blok'),E('div',{class:'row'},img(d.img),B('Pick / upload image',()=>pick(id=>M('gate',g=>g.draft.img=id)))),
+   E('div',{class:'row'},I(d.nm,v=>M('gate',g=>g.draft.nm=v),'Name (becomes the tab name)','dnm'),preSel('nm',v=>M('gate',g=>g.draft.nm=v))),
    E('div',{class:'row'},I(d.id,v=>M('gate',g=>g.draft.id=v),'ID: (Name) (Number)','did'),preSel('id',v=>M('gate',g=>g.draft.id=v))),
    T(d.req,v=>M('gate',g=>g.draft.req=v),'Entry Request:\n(Name)\n(Floor #, Room #)\n(Description)','dreq'),preSel('req',v=>M('gate',g=>g.draft.req=v)),E('div',{class:'row'},B('▶ Start round',startRound,'pri'),B('Clear draft',()=>M('gate',g=>g.draft={})))),
   r?E('div',{class:'card'},E('h3',{},'Round '+r.n),r.img&&img(r.img,'huge'),r.id&&E('div',{class:'id'},r.id),r.req&&E('div',{class:'pre'},r.req),
@@ -102,7 +104,7 @@ setInterval(()=>{if(ME&&CALLS.some(c=>c.st=='end'))draw()},5000);
  const ss=(q,f)=>q.onSnapshot(f,e=>toast('Database error: '+(e.code||e.message)));
  ss(db.collection('s'),sn=>{S=DEF();sn.docs.forEach(d=>S[d.id]={...S[d.id],...structuredClone(d.data())});draw()});
  ss(db.collection('img'),sn=>{IM={};sn.docs.forEach(d=>IM[d.id]=d.data().d);draw()});
- ss(db.collection('pre'),sn=>{PRE=sn.docs.map(d=>d.data());draw()});
+ ss(db.collection('pre'),sn=>{PRE=sn.docs.map(d=>({...d.data(),id:d.id}));draw()});
  ss(db.collection('msg').orderBy('t'),sn=>{MSG=sn.docs.map(d=>({...d.data(),id:d.id}));draw()});
  ss(db.collection('v'),sn=>{VOTES=sn.docs.map(d=>({...d.data(),id:d.id}));draw()});
  ss(db.collection('calls'),sn=>{CALLS=sn.docs.map(d=>({...d.data(),id:d.id}));CALLS.forEach(c=>{if(ME&&c.by==ME.name&&seen[c.id]=='ring'&&c.st!='ring'){if(c.st=='on'){toast('Call accepted');sub='c'+c.id}else if(c.st=='no')toast('Call declined')}seen[c.id]=c.st});draw()});
