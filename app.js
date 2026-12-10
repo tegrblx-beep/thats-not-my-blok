@@ -15,7 +15,7 @@ const T=(v,f,ph,k)=>HOST?E('textarea',{value:v??'',placeholder:ph,'data-k':k,onc
 const B=(t,f,c)=>E('button',{class:c,onclick:f},t),HB=(t,f,c)=>HOST?B(t,f,c):null,X=f=>HB('✕',f,'x');
 const img=(id,c='')=>IM[id]?E('img',{class:'im '+c,src:IM[id]}):E('div',{class:'im ph '+c},'?');
 const CK=(v,f)=>E('input',{type:'checkbox',checked:v,disabled:!HOST,onchange:e=>f(e.target.checked)});
-function pick(cb){const o=E('div',{class:'ov',onclick:e=>e.target==o&&o.remove()}),f=E('input',{type:'file',accept:'image/*',hidden:true,onchange:async e=>{const x=e.target.files[0];if(x){const id=await up(x);o.remove();cb(id)}}});
+function pick(cb){const o=E('div',{class:'ov',onclick:e=>{if(e.target==o)o.remove()}}),f=E('input',{type:'file',accept:'image/*',hidden:true,onchange:async e=>{const x=e.target.files[0];if(x){try{const id=await up(x);o.remove();cb(id)}catch(err){toast('Upload failed: '+(err.code||err.message))}}}});
  o.append(E('div',{class:'box'},E('h3',{},'Pick image (previous ones are saved)'),B('Upload new',()=>f.click(),'pri'),f,E('div',{class:'grid'},Object.keys(IM).map(id=>E('img',{class:'im big',src:IM[id],onclick:()=>{o.remove();cb(id)}}))),B('Close',()=>o.remove())));document.body.append(o)}
 const preSel=(k,cb)=>HOST&&PRE.some(p=>p.k==k)?E('select',{onchange:e=>{if(e.target.value)cb(e.target.value)}},E('option',{value:''},'Presets…'),PRE.filter(p=>p.k==k).map(p=>E('option',{value:p.v},p.v.replace(/\n/g,' / ').slice(0,40)))):null;
 
