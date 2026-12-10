@@ -110,3 +110,8 @@ setInterval(()=>{if(ME&&CALLS.some(c=>c.st=='end'))draw()},5000);
  ss(db.collection('calls'),sn=>{CALLS=sn.docs.map(d=>({...d.data(),id:d.id}));CALLS.forEach(c=>{if(ME&&c.by==ME.name&&seen[c.id]=='ring'&&c.st!='ring'){if(c.st=='on'){toast('Call accepted');sub='c'+c.id}else if(c.st=='no')toast('Call declined')}seen[c.id]=c.st});draw()});
  ss(db.collection('acc'),async sn=>{ACC={};sn.docs.forEach(d=>ACC[d.id]=d.data());if(first&&!sn.metadata.fromCache){first=false;const fu=firebase.auth().currentUser;if(fu&&fu.email==HOSTN+'@blok.game')return login(HOSTN);try{const s=JSON.parse(localStorage.getItem('tnmb'));if(s&&ACC[s.u]&&ACC[s.u].h==s.h)return login(ACC[s.u].n||s.u)}catch(e){}}draw()});
  setTimeout(()=>{if(first){first=false;draw()}},4000)})();
+
+/* hover zoom: enlarges an image and lightens the background */
+const zo=E('div',{id:'zoomov'}),zi=E('img',{id:'zoomimg'});document.body.append(zo,zi);
+document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.closest('img.im,img.av');
+ if(t&&t.src){if(zi.src!==t.src)zi.src=t.src;zo.classList.add('on');zi.classList.add('on')}else{zo.classList.remove('on');zi.classList.remove('on')}});
