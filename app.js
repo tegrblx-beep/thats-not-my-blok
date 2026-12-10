@@ -9,13 +9,78 @@ const M=(k,f)=>{f(S[k]);sv(k);draw()};
 const col=n=>'hsl('+([...n].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360)+',45%,40%)';
 const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let CUT=true;
-function cutBg(c){const cx=c.getContext('2d'),w=c.width,h=c.height,im=cx.getImageData(0,0,w,h),p=im.data,tol=3600,cs=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([a,b])=>{const i=(b*w+a)*4;return[p[i],p[i+1],p[i+2]]});
- const m=[0,1,2].map(k=>cs.reduce((a,v)=>a+v[k],0)/4);if(cs.some(v=>v.some((n,k)=>Math.abs(n-m[k])>40)))return false;
- const ok=i=>{const j=i*4;if(p[j+3]===0)return false;const a=p[j]-m[0],b=p[j+1]-m[1],d=p[j+2]-m[2];return a*a+b*b+d*d<tol},seen=new Uint8Array(w*h),st=[],push=i=>{if(!seen[i]&&ok(i)){seen[i]=1;st.push(i)}};
- for(let x=0;x<w;x++){push(x);push((h-1)*w+x)}for(let y=0;y<h;y++){push(y*w);push(y*w+w-1)}
- while(st.length){const i=st.pop(),x=i%w;p[i*4+3]=0;if(x>0)push(i-1);if(x<w-1)push(i+1);if(i>=w)push(i-w);if(i<w*h-w)push(i+w)}
- cx.putImageData(im,0,0);return true}
-async function shrink(file,max,q,cut){const b=await createImageBitmap(file),s=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);if(cut&&cutBg(c))return c.toDataURL('image/webp',q);return c.toDataURL('image/jpeg',q)}
+function cutBg(c) {
+  const cx = c.getContext('2d'), w = c.width, h = c.height;
+  const im = cx.getImageData(0, 0, w, h), p = im.data;
+  const tol = 4500; // handles light compression noise around solid backgrounds
+
+  const edges = [];
+  for (let x = 0; x < w; x += Math.max(1, Math.floor(w / 16))) {
+    edges.push([x, 0], [x, h - 1]);
+  }
+  for (let y = 0; y < h; y += Math.max(1, Math.floor(h / 16))) {
+    edges.push([0, y], [w - 1, y]);
+  }
+
+  const samples = edges.map(([x, y]) => {
+    const i = (y * w + x) * 4;
+    return [p[i], p[i + 1], p[i + 2]];
+  });
+
+  const bg = [0, 1, 2].map(k =>
+    Math.round(samples.reduce((sum, rgb) => sum + rgb[k], 0) / samples.length)
+  );
+
+  const spread = samples.reduce((maxD, rgb) => {
+    const d = Math.hypot(rgb[0] - bg[0], rgb[1] - bg[1], rgb[2] - bg[2]);
+    return Math.max(maxD, d);
+  }, 0);
+  if (spread > 90) return false;
+
+  const ok = i => {
+    const j = i * 4;
+    if (p[j + 3] === 0) return true;
+    const dr = p[j] - bg[0], dg = p[j + 1] - bg[1], db = p[j + 2] - bg[2];
+    return dr * dr + dg * dg + db * db <= tol;
+  };
+
+  const seen = new Uint8Array(w * h), st = [];
+  const push = i => {
+    if (!seen[i] && ok(i)) {
+      seen[i] = 1;
+      st.push(i);
+    }
+  };
+
+  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+
+  while (st.length) {
+    const i = st.pop(), x = i % w;
+    p[i * 4 + 3] = 0;
+    if (x > 0) push(i - 1);
+    if (x < w - 1) push(i + 1);
+    if (i >= w) push(i - w);
+    if (i < w * h - w) push(i + w);
+  }
+
+  cx.putImageData(im, 0, 0);
+  return true;
+}
+
+async function shrink(file, max, q, cut) {
+  const b = await createImageBitmap(file);
+  const s = Math.min(1, max / Math.max(b.width, b.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(b.width * s);
+  c.height = Math.round(b.height * s);
+  c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+  if (cut && cutBg(c)) return c.toDataURL('image/webp', q);
+  if (file.type === 'image/png' || file.type === 'image/webp') {
+    return c.toDataURL('image/webp', q);
+  }
+  return c.toDataURL('image/jpeg', q);
+}
 async function up(f){let d=await shrink(f,900,.88,CUT);if(d.length>900000)d=await shrink(f,600,.75,CUT);if(d.length>900000)d=await shrink(f,420,.7,CUT);const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);IM[id]=d;await db.doc('img/'+id).set({d});return id}
 const I=(v,f,ph,k,o)=>HOST?E('input',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value),...o}):E('span',{},v||'');
 const grow=e=>{const t=e.target;t.style.height='auto';t.style.height=Math.max(80,t.scrollHeight)+'px'};
