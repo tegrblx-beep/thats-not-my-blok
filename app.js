@@ -9,11 +9,11 @@ const M=(k,f)=>{f(S[k]);sv(k);draw()};
 const col=n=>'hsl('+([...n].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360)+',45%,40%)';
 const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function shrink(file,max,q){const b=await createImageBitmap(file),s=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
-async function up(f){const d=await shrink(f,360,.8),id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);IM[id]=d;await db.doc('img/'+id).set({d});return id}
+async function up(f){let d=await shrink(f,900,.88);if(d.length>900000)d=await shrink(f,600,.75);const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);IM[id]=d;await db.doc('img/'+id).set({d});return id}
 const I=(v,f,ph,k,o)=>HOST?E('input',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value),...o}):E('span',{},v||'');
 const T=(v,f,ph,k)=>HOST?E('textarea',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value)}):E('div',{class:'pre'},v||'');
 const B=(t,f,c)=>E('button',{class:c,onclick:f},t),HB=(t,f,c)=>HOST?B(t,f,c):null,X=f=>HB('✕',f,'x');
-const img=(id,c='')=>IM[id]?E('img',{class:'im '+c,src:IM[id]}):E('div',{class:'im ph '+c},'?');
+const img=(id,c='')=>IM[id]?E('img',{class:'im '+c,src:IM[id]}):E('div',{class:'im ph '+c,title:'Tap to add an image'},HOST?'+':'');
 const CK=(v,f)=>E('input',{type:'checkbox',checked:v,disabled:!HOST,onchange:e=>f(e.target.checked)});
 function pick(cb){const o=E('div',{class:'ov',onclick:e=>{if(e.target==o)o.remove()}}),f=E('input',{type:'file',accept:'image/*',hidden:true,onchange:async e=>{const x=e.target.files[0];if(x){try{const id=await up(x);o.remove();cb(id)}catch(err){toast('Upload failed: '+(err.code||err.message))}}}});
  o.append(E('div',{class:'box'},E('h3',{},'Pick image (previous ones are saved)'),B('Upload new',()=>f.click(),'pri'),f,E('div',{class:'grid'},Object.keys(IM).map(id=>E('div',{style:'position:relative'},E('img',{class:'im big',src:IM[id],onclick:()=>{o.remove();cb(id)}}),E('button',{class:'x',style:'position:absolute;top:0;right:0',onclick:e=>{e.stopPropagation();if(confirm('Delete this saved image?')){delete IM[id];db.doc('img/'+id).delete();o.remove();pick(cb)}}},'✕')))),B('Close',()=>o.remove())));document.body.append(o)}
@@ -80,7 +80,7 @@ function indexView(){const s=S.index;return E('div',{},s.secs.map((sc,si)=>E('di
  sc.items.map((it,i)=>E('div',{class:'row'},I(it.n,v=>M('index',s=>s.secs[si].items[i].n=v),'Name','xn'+si+'_'+i),I(it.d,v=>M('index',s=>s.secs[si].items[i].d=v),'Description','xd'+si+'_'+i),X(()=>M('index',s=>s.secs[si].items.splice(i,1))))),HB('+ Add entry',()=>M('index',s=>s.secs[si].items.push({n:'',d:''}))))),HB('+ Add section',()=>M('index',s=>s.secs.push({t:'Section',items:[]}))))}
 function foldersView(){const s=S.folders;return E('div',{},s.floors.map((f,fi)=>E('div',{class:'card'},E('div',{class:'row'},E('b',{},'Floor'),I(f.n,v=>M('folders',s=>s.floors[fi].n=v),'Floor #','fn'+fi),HB('Delete floor',()=>M('folders',s=>s.floors.splice(fi,1)),'x')),
  f.rooms.map((r,ri)=>E('div',{class:'card'},E('div',{class:'row'},E('b',{},'Room'),I(r.n,v=>M('folders',s=>s.floors[fi].rooms[ri].n=v),'Room #','rn'+fi+'_'+ri),'📞',I(r.ph,v=>M('folders',s=>s.floors[fi].rooms[ri].ph=v),'Room phone number','rp'+fi+'_'+ri),X(()=>M('folders',s=>s.floors[fi].rooms.splice(ri,1)))),
-  E('div',{class:'row'},r.bl.map(b=>img(b.im))),
+  r.bl.some(b=>b.im)&&E('div',{class:'row'},r.bl.filter(b=>b.im).map(b=>img(b.im))),
   r.bl.map((b,bi)=>{const P=(k,ph)=>I(b[k],v=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi][k]=v),ph,k+fi+'_'+ri+'_'+bi);return E('div',{class:'row'},E('span',{onclick:()=>HOST&&pick(id=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi].im=id))},img(b.im)),P('n','Name'),P('id','ID'),P('job','Job'),P('d','Description'),X(()=>M('folders',s=>s.floors[fi].rooms[ri].bl.splice(bi,1))))}),
   HB('+ Add blok',()=>M('folders',s=>s.floors[fi].rooms[ri].bl.push({im:'',n:'',id:'',job:'',d:''}))))),HB('+ Add room',()=>M('folders',s=>s.floors[fi].rooms.push({n:'',ph:'',bl:[]}))))),HB('+ Add floor',()=>M('folders',s=>s.floors.push({n:'',rooms:[]}))))}
 
