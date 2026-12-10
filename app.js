@@ -2,7 +2,7 @@ const E=(t,a,...c)=>{const e=document.createElement(t);for(const k in a||{}){con
 const $=s=>document.querySelector(s),root=$('#app');
 let db,ME=null,HOST=false,tab='Gate',sub='main',REPLY=null,seen={};
 const DEF=()=>({gate:{lives:3,n:0,draft:{},round:null,chans:[]},info:{lists:[{t:'Bloks',rows:[]}],items:[{n:'',a:''},{n:'',a:''},{n:'',a:''}],upg:[]},shop:{cur:[],secs:[]},index:{secs:[]},folders:{floors:[]}});
-let S=DEF(),IM={},PRE=[],MSG=[],CALLS=[],VOTES=[],ACC={};
+let S=DEF(),IM={},BG={},PRE=[],MSG=[],CALLS=[],VOTES=[],ACC={};
 const toast=t=>{const d=E('div',{id:'toast'},t);document.body.append(d);setTimeout(()=>d.remove(),3500)};
 const sv=k=>db.doc('s/'+k).set(S[k]).catch(e=>toast('Could not save: '+(e.code||e.message)));
 const M=(k,f)=>{f(S[k]);sv(k);draw()};
@@ -13,7 +13,7 @@ async function up(f){let d=await shrink(f,900,.88);if(d.length>900000)d=await sh
 const I=(v,f,ph,k,o)=>HOST?E('input',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value),...o}):E('span',{},v||'');
 const T=(v,f,ph,k)=>HOST?E('textarea',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value)}):E('div',{class:'pre'},v||'');
 const B=(t,f,c)=>E('button',{class:c,onclick:f},t),HB=(t,f,c)=>HOST?B(t,f,c):null,X=f=>HB('✕',f,'x');
-const img=(id,c='')=>IM[id]?E('img',{class:'im '+c,src:IM[id]}):E('div',{class:'im ph '+c,title:'Tap to add an image'},HOST?'+':'');
+const img=(id,c='')=>IM[id]?E('img',{class:'im '+c,src:IM[id],'data-id':id,style:BG[id]?'--ibg:'+BG[id]:null}):E('div',{class:'im ph '+c,title:'Tap to add an image'},HOST?'+':'');
 const imgEd=(id,set)=>E('span',{class:'ie',onclick:()=>{if(HOST&&!id)pick(set)}},img(id),HOST&&id&&E('button',{title:'Change image',onclick:()=>pick(set)},'🖼'));
 const CK=(v,f)=>E('input',{type:'checkbox',checked:v,disabled:!HOST,onchange:e=>f(e.target.checked)});
 function pick(cb){const o=E('div',{class:'ov',onclick:e=>{if(e.target==o)o.remove()}}),f=E('input',{type:'file',accept:'image/*',hidden:true,onchange:async e=>{const x=e.target.files[0];if(x){try{const id=await up(x);o.remove();cb(id)}catch(err){toast('Upload failed: '+(err.code||err.message))}}}});
@@ -103,7 +103,7 @@ setInterval(()=>{if(ME&&CALLS.some(c=>c.st=='end'))draw()},5000);
  db={doc:p=>wd(fs.doc(p)),collection:p=>wc(fs.collection(p))}}catch(e){console.error(e);root.replaceChildren(E('p',{},'Firebase error: '+(e.code||e.message)));return}let first=true;
  const ss=(q,f)=>q.onSnapshot(f,e=>toast('Database error: '+(e.code||e.message)));
  ss(db.collection('s'),sn=>{S=DEF();sn.docs.forEach(d=>S[d.id]={...S[d.id],...structuredClone(d.data())});draw()});
- ss(db.collection('img'),sn=>{IM={};sn.docs.forEach(d=>IM[d.id]=d.data().d);draw()});
+ ss(db.collection('img'),sn=>{IM={};BG={};sn.docs.forEach(d=>{IM[d.id]=d.data().d;BG[d.id]=d.data().bg||''});draw()});
  ss(db.collection('pre'),sn=>{PRE=sn.docs.map(d=>({...d.data(),id:d.id}));draw()});
  ss(db.collection('msg').orderBy('t'),sn=>{MSG=sn.docs.map(d=>({...d.data(),id:d.id}));draw()});
  ss(db.collection('v'),sn=>{VOTES=sn.docs.map(d=>({...d.data(),id:d.id}));draw()});
@@ -111,10 +111,14 @@ setInterval(()=>{if(ME&&CALLS.some(c=>c.st=='end'))draw()},5000);
  ss(db.collection('acc'),async sn=>{ACC={};sn.docs.forEach(d=>ACC[d.id]=d.data());if(first&&!sn.metadata.fromCache){first=false;const fu=firebase.auth().currentUser;if(fu&&fu.email==HOSTN+'@blok.game')return login(HOSTN);try{const s=JSON.parse(localStorage.getItem('tnmb'));if(s&&ACC[s.u]&&ACC[s.u].h==s.h)return login(ACC[s.u].n||s.u)}catch(e){}}draw()});
  setTimeout(()=>{if(first){first=false;draw()}},4000)})();
 
-/* hover = page background lightens, click = zoom in (not inside the preset/picker windows) */
-const zo=E('div',{id:'zoomov'}),zi=E('img',{id:'zoomimg'});document.body.append(zo,zi);
-const unzoom=()=>{zo.classList.remove('on','hov');zi.classList.remove('on')};
+/* hover = lighter backdrop behind the blok; click = zoom + (host) change the backdrop color. Not inside picker/preset windows */
+const zo=E('div',{id:'zoomov'}),zi=E('img',{id:'zoomimg'});let zid='';
+const zc=E('input',{type:'color',value:'#101216'});
+const zsave=v=>{BG[zid]=v;db.doc('img/'+zid).update({bg:v}).catch(er=>toast('Could not save color: '+(er.code||er.message)));draw()};
+const zb=E('div',{id:'zoombar'},'Background ',zc,B('Reset',()=>{zi.style.removeProperty('--ibg');zc.value='#101216';zsave('')}));
+const zw=E('div',{id:'zoomwrap'},zi,zb);document.body.append(zo,zw);
+zc.oninput=()=>zi.style.setProperty('--ibg',zc.value);zc.onchange=()=>zsave(zc.value);
+const unzoom=()=>{zo.classList.remove('on');zw.classList.remove('on')};
 const zimg=e=>{const t=e.target.closest&&e.target.closest('img.im,img.av');return t&&t.src&&!t.closest('.ov')?t:null};
-document.addEventListener('mousemove',e=>{if(zo.classList.contains('on'))return;zo.classList.toggle('hov',!!zimg(e))});
-document.addEventListener('click',e=>{if(zo.classList.contains('on'))return;const t=zimg(e);if(t){zi.src=t.src;zo.classList.remove('hov');zo.classList.add('on');zi.classList.add('on')}});
+document.addEventListener('click',e=>{if(zo.classList.contains('on'))return;const t=zimg(e);if(!t)return;zid=t.dataset.id||'';zi.src=t.src;zi.style.setProperty('--ibg',BG[zid]||'');zc.value=BG[zid]||'#101216';zb.style.display=HOST&&zid?'flex':'none';zo.classList.add('on');zw.classList.add('on')});
 zo.onclick=unzoom;document.addEventListener('keydown',e=>{if(e.key=='Escape')unzoom()});
