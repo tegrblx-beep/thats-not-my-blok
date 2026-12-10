@@ -8,16 +8,24 @@ const sv=k=>db.doc('s/'+k).set(S[k]).catch(e=>toast('Could not save: '+(e.code||
 const M=(k,f)=>{f(S[k]);sv(k);draw()};
 const col=n=>'hsl('+([...n].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360)+',45%,40%)';
 const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-async function shrink(file,max,q){const b=await createImageBitmap(file),s=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
-async function up(f){let d=await shrink(f,900,.88);if(d.length>900000)d=await shrink(f,600,.75);const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);IM[id]=d;await db.doc('img/'+id).set({d});return id}
+let CUT=true;
+function cutBg(c){const cx=c.getContext('2d'),w=c.width,h=c.height,im=cx.getImageData(0,0,w,h),p=im.data,tol=3600,cs=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([a,b])=>{const i=(b*w+a)*4;return[p[i],p[i+1],p[i+2]]});
+ const m=[0,1,2].map(k=>cs.reduce((a,v)=>a+v[k],0)/4);if(cs.some(v=>v.some((n,k)=>Math.abs(n-m[k])>40)))return false;
+ const ok=i=>{const j=i*4;if(p[j+3]===0)return false;const a=p[j]-m[0],b=p[j+1]-m[1],d=p[j+2]-m[2];return a*a+b*b+d*d<tol},seen=new Uint8Array(w*h),st=[],push=i=>{if(!seen[i]&&ok(i)){seen[i]=1;st.push(i)}};
+ for(let x=0;x<w;x++){push(x);push((h-1)*w+x)}for(let y=0;y<h;y++){push(y*w);push(y*w+w-1)}
+ while(st.length){const i=st.pop(),x=i%w;p[i*4+3]=0;if(x>0)push(i-1);if(x<w-1)push(i+1);if(i>=w)push(i-w);if(i<w*h-w)push(i+w)}
+ cx.putImageData(im,0,0);return true}
+async function shrink(file,max,q,cut){const b=await createImageBitmap(file),s=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);if(cut&&cutBg(c))return c.toDataURL('image/webp',q);return c.toDataURL('image/jpeg',q)}
+async function up(f){let d=await shrink(f,900,.88,CUT);if(d.length>900000)d=await shrink(f,600,.75,CUT);if(d.length>900000)d=await shrink(f,420,.7,CUT);const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);IM[id]=d;await db.doc('img/'+id).set({d});return id}
 const I=(v,f,ph,k,o)=>HOST?E('input',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value),...o}):E('span',{},v||'');
-const T=(v,f,ph,k)=>HOST?E('textarea',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value)}):E('div',{class:'pre'},v||'');
+const grow=e=>{const t=e.target;t.style.height='auto';t.style.height=Math.max(80,t.scrollHeight)+'px'};
+const T=(v,f,ph,k)=>{if(!HOST)return E('div',{class:'pre'},v||'');const t=E('textarea',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value),oninput:grow});setTimeout(()=>grow({target:t}));return t};
 const B=(t,f,c)=>E('button',{class:c,onclick:f},t),HB=(t,f,c)=>HOST?B(t,f,c):null,X=f=>HB('✕',f,'x');
 const img=(id,c='')=>IM[id]?E('img',{class:'im '+c,src:IM[id],'data-id':id,style:BG[id]?'--ibg:'+BG[id]:null}):E('div',{class:'im ph '+c,title:'Tap to add an image'},HOST?'+':'');
 const imgEd=(id,set)=>E('span',{class:'ie',onclick:()=>{if(HOST&&!id)pick(set)}},img(id),HOST&&id&&E('button',{title:'Change image',onclick:()=>pick(set)},'🖼'));
 const CK=(v,f)=>E('input',{type:'checkbox',checked:v,disabled:!HOST,onchange:e=>f(e.target.checked)});
 function pick(cb){const o=E('div',{class:'ov',onclick:e=>{if(e.target==o)o.remove()}}),f=E('input',{type:'file',accept:'image/*',hidden:true,onchange:async e=>{const x=e.target.files[0];if(x){try{const id=await up(x);o.remove();cb(id)}catch(err){toast('Upload failed: '+(err.code||err.message))}}}});
- o.append(E('div',{class:'box'},E('h3',{},'Pick image (previous ones are saved)'),B('Upload new',()=>f.click(),'pri'),f,E('div',{class:'grid'},Object.keys(IM).map(id=>E('div',{style:'position:relative'},E('img',{class:'im big',src:IM[id],onclick:()=>{o.remove();cb(id)}}),E('button',{class:'x',style:'position:absolute;top:0;right:0',onclick:e=>{e.stopPropagation();if(confirm('Delete this saved image?')){delete IM[id];db.doc('img/'+id).delete();o.remove();pick(cb)}}},'✕')))),B('Close',()=>o.remove())));document.body.append(o)}
+ o.append(E('div',{class:'box'},E('h3',{},'Pick image (previous ones are saved)'),B('Upload new',()=>f.click(),'pri'),E('label',{class:'mu'},' ',E('input',{type:'checkbox',checked:CUT,onchange:e=>{CUT=e.target.checked}}),' Remove plain background on upload'),f,E('div',{class:'grid'},Object.keys(IM).map(id=>E('div',{style:'position:relative'},E('img',{class:'im big',src:IM[id],onclick:()=>{o.remove();cb(id)}}),E('button',{class:'x',style:'position:absolute;top:0;right:0',onclick:e=>{e.stopPropagation();if(confirm('Delete this saved image?')){delete IM[id];db.doc('img/'+id).delete();o.remove();pick(cb)}}},'✕')))),B('Close',()=>o.remove())));document.body.append(o)}
 const preSel=(k,cb)=>HOST&&PRE.some(p=>p.k==k)?B('Presets…',()=>presets(k,cb)):null;
 function presets(k,cb){const o=E('div',{class:'ov',onclick:e=>{if(e.target==o)o.remove()}});o.append(E('div',{class:'box'},E('h3',{},'Presets (tap to use, ✕ to remove)'),PRE.filter(p=>p.k==k).map(p=>E('div',{class:'row'},E('button',{onclick:()=>{o.remove();cb(p.v)}},p.v.replace(/\n/g,' / ').slice(0,50)),B('✕',()=>{db.doc('pre/'+p.id).delete();PRE=PRE.filter(x=>x.id!=p.id);o.remove();presets(k,cb)},'x'))),B('Close',()=>o.remove())));document.body.append(o)}
 
@@ -75,13 +83,13 @@ function shopView(){const s=S.shop;return E('div',{},
  E('div',{class:'card'},E('h3',{},'Currency'),s.cur.map((c,i)=>E('div',{class:'row'},I(c.s,v=>M('shop',s=>s.cur[i].s=v),'Symbol','cs'+i,{style:'max-width:70px'}),E('b',{},c.a),HOST&&E('input',{type:'number',placeholder:'amount','data-k':'cd'+i,id:'cd'+i,style:'max-width:90px'}),
   HB('Add',()=>{const n=+$('#cd'+i).value||0;M('shop',s=>s.cur[i].a+=n)}),HB('Remove',()=>{const n=+$('#cd'+i).value||0;M('shop',s=>s.cur[i].a-=n)}),X(()=>M('shop',s=>s.cur.splice(i,1))))),HB('+ Add currency',()=>M('shop',s=>s.cur.push({s:'$',a:0})))),
  s.secs.map((sc,si)=>E('div',{class:'card'},E('div',{class:'row'},I(sc.t,v=>M('shop',s=>s.secs[si].t=v),'Section','st'+si),HB('Delete section',()=>M('shop',s=>s.secs.splice(si,1)),'x')),
-  sc.items.map((it,i)=>E('div',{class:'row'},CK(it.b,v=>M('shop',s=>s.secs[si].items[i].b=v)),I(it.n,v=>M('shop',s=>s.secs[si].items[i].n=v),'Name','sn'+si+'_'+i),I(it.c,v=>M('shop',s=>s.secs[si].items[i].c=v),'Cost','sc'+si+'_'+i,{style:'max-width:90px'}),I(it.d,v=>M('shop',s=>s.secs[si].items[i].d=v),'Description','sd'+si+'_'+i),X(()=>M('shop',s=>s.secs[si].items.splice(i,1))))),
+  sc.items.map((it,i)=>E('div',{class:'row'},CK(it.b,v=>M('shop',s=>s.secs[si].items[i].b=v)),I(it.n,v=>M('shop',s=>s.secs[si].items[i].n=v),'Name','sn'+si+'_'+i),I(it.c,v=>M('shop',s=>s.secs[si].items[i].c=v),'Cost','sc'+si+'_'+i,{style:'max-width:90px'}),X(()=>M('shop',s=>s.secs[si].items.splice(i,1))),T(it.d,v=>M('shop',s=>s.secs[si].items[i].d=v),'Description','sd'+si+'_'+i))),
   HB('+ Add buyable',()=>M('shop',s=>s.secs[si].items.push({n:'',d:'',c:'',b:false}))))),HB('+ Add section',()=>M('shop',s=>s.secs.push({t:'Section',items:[]}))))}
 function indexView(){const s=S.index;return E('div',{},s.secs.map((sc,si)=>E('div',{class:'card'},E('div',{class:'row'},I(sc.t,v=>M('index',s=>s.secs[si].t=v),'Section','xt'+si),HB('Delete section',()=>M('index',s=>s.secs.splice(si,1)),'x')),
- sc.items.map((it,i)=>E('div',{class:'row'},I(it.n,v=>M('index',s=>s.secs[si].items[i].n=v),'Name','xn'+si+'_'+i),I(it.d,v=>M('index',s=>s.secs[si].items[i].d=v),'Description','xd'+si+'_'+i),X(()=>M('index',s=>s.secs[si].items.splice(i,1))))),HB('+ Add entry',()=>M('index',s=>s.secs[si].items.push({n:'',d:''}))))),HB('+ Add section',()=>M('index',s=>s.secs.push({t:'Section',items:[]}))))}
+ sc.items.map((it,i)=>E('div',{class:'row'},I(it.n,v=>M('index',s=>s.secs[si].items[i].n=v),'Name','xn'+si+'_'+i),X(()=>M('index',s=>s.secs[si].items.splice(i,1))),T(it.d,v=>M('index',s=>s.secs[si].items[i].d=v),'Description','xd'+si+'_'+i))),HB('+ Add entry',()=>M('index',s=>s.secs[si].items.push({n:'',d:''}))))),HB('+ Add section',()=>M('index',s=>s.secs.push({t:'Section',items:[]}))))}
 function foldersView(){const s=S.folders;return E('div',{},s.floors.map((f,fi)=>E('div',{class:'card'},E('div',{class:'row'},E('b',{},'Floor'),I(f.n,v=>M('folders',s=>s.floors[fi].n=v),'Floor #','fn'+fi),HB('Delete floor',()=>M('folders',s=>s.floors.splice(fi,1)),'x')),
  f.rooms.map((r,ri)=>E('div',{class:'card'},E('div',{class:'row'},E('b',{},'Room'),I(r.n,v=>M('folders',s=>s.floors[fi].rooms[ri].n=v),'Room #','rn'+fi+'_'+ri),'📞',I(r.ph,v=>M('folders',s=>s.floors[fi].rooms[ri].ph=v),'Room phone number','rp'+fi+'_'+ri),X(()=>M('folders',s=>s.floors[fi].rooms.splice(ri,1)))),
-  r.bl.map((b,bi)=>{const P=(k,ph)=>I(b[k],v=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi][k]=v),ph,k+fi+'_'+ri+'_'+bi);return E('div',{class:'row'},imgEd(b.im,id=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi].im=id)),P('n','Name'),P('id','ID'),P('job','Job'),P('d','Description'),X(()=>M('folders',s=>s.floors[fi].rooms[ri].bl.splice(bi,1))))}),
+  r.bl.map((b,bi)=>{const P=(k,ph)=>I(b[k],v=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi][k]=v),ph,k+fi+'_'+ri+'_'+bi);return E('div',{class:'row'},imgEd(b.im,id=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi].im=id)),P('n','Name'),P('id','ID'),P('job','Job'),X(()=>M('folders',s=>s.floors[fi].rooms[ri].bl.splice(bi,1))),T(b.d,v=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi].d=v),'Description','d'+fi+'_'+ri+'_'+bi))}),
   HB('+ Add blok',()=>M('folders',s=>s.floors[fi].rooms[ri].bl.push({im:'',n:'',id:'',job:'',d:''}))))),HB('+ Add room',()=>M('folders',s=>s.floors[fi].rooms.push({n:'',ph:'',bl:[]}))))),HB('+ Add floor',()=>M('folders',s=>s.floors.push({n:'',rooms:[]}))))}
 
 /* ---------- shell ---------- */
@@ -111,14 +119,8 @@ setInterval(()=>{if(ME&&CALLS.some(c=>c.st=='end'))draw()},5000);
  ss(db.collection('acc'),async sn=>{ACC={};sn.docs.forEach(d=>ACC[d.id]=d.data());if(first&&!sn.metadata.fromCache){first=false;const fu=firebase.auth().currentUser;if(fu&&fu.email==HOSTN+'@blok.game')return login(HOSTN);try{const s=JSON.parse(localStorage.getItem('tnmb'));if(s&&ACC[s.u]&&ACC[s.u].h==s.h)return login(ACC[s.u].n||s.u)}catch(e){}}draw()});
  setTimeout(()=>{if(first){first=false;draw()}},4000)})();
 
-/* hover = lighter backdrop behind the blok; click = zoom + (host) change the backdrop color. Not inside picker/preset windows */
-const zo=E('div',{id:'zoomov'}),zi=E('img',{id:'zoomimg'});let zid='';
-const zc=E('input',{type:'color',value:'#101216'});
-const zsave=v=>{BG[zid]=v;db.doc('img/'+zid).update({bg:v}).catch(er=>toast('Could not save color: '+(er.code||er.message)));draw()};
-const zb=E('div',{id:'zoombar'},'Background ',zc,B('Reset',()=>{zi.style.removeProperty('--ibg');zc.value='#101216';zsave('')}));
-const zw=E('div',{id:'zoomwrap'},zi,zb);document.body.append(zo,zw);
-zc.oninput=()=>zi.style.setProperty('--ibg',zc.value);zc.onchange=()=>zsave(zc.value);
+/* click an image to zoom in (not inside the picker/preset windows) */
+const zo=E('div',{id:'zoomov'}),zi=E('img',{id:'zoomimg'}),zw=E('div',{id:'zoomwrap'},zi);document.body.append(zo,zw);
 const unzoom=()=>{zo.classList.remove('on');zw.classList.remove('on')};
-const zimg=e=>{const t=e.target.closest&&e.target.closest('img.im,img.av');return t&&t.src&&!t.closest('.ov')?t:null};
-document.addEventListener('click',e=>{if(zo.classList.contains('on'))return;const t=zimg(e);if(!t)return;zid=t.dataset.id||'';zi.src=t.src;zi.style.setProperty('--ibg',BG[zid]||'');zc.value=BG[zid]||'#101216';zb.style.display=HOST&&zid?'flex':'none';zo.classList.add('on');zw.classList.add('on')});
+document.addEventListener('click',e=>{if(zo.classList.contains('on'))return;const t=e.target.closest&&e.target.closest('img.im,img.av');if(!t||!t.src||t.closest('.ov'))return;zi.src=t.src;zo.classList.add('on');zw.classList.add('on')});
 zo.onclick=unzoom;document.addEventListener('keydown',e=>{if(e.key=='Escape')unzoom()});
