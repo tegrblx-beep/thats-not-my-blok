@@ -24,7 +24,7 @@ function authView(){let u,p;const go=async reg=>{const n=u.value.trim(),h=await 
  const r=await db.doc('acc/'+n.toLowerCase()).get();
  if(reg){if(r.exists)return toast('Name taken');await db.doc('acc/'+n.toLowerCase()).set({n,h,av:''})}else if(!r.exists||r.data().h!==h)return toast('Wrong name or password');
  try{localStorage.setItem('tnmb',JSON.stringify({u:n.toLowerCase(),h}))}catch(e){}login(n)};
- u=E('input',{placeholder:'Username'});p=E('input',{type:'password',placeholder:'Password',onkeydown:e=>e.key=='Enter'&&go(false)});
+ u=E('input',{placeholder:'Username'});p=E('input',{type:'password',placeholder:'Password',onkeydown:e=>{if(e.key=='Enter')go(false)}});
  return E('div',{class:'card','data-auth':1},E('h1',{},'THATS NOT MY BLOK'),E('div',{class:'row'},u),E('div',{class:'row'},p),E('div',{class:'row'},B('Log in',()=>go(false),'pri'),B('Create account',()=>go(true))))}
 function login(n){ME={name:n};HOST=n.toLowerCase()=='tegbestyay';draw()}
 
@@ -40,7 +40,7 @@ function chatView(ch,o={}){const list=E('div',{class:'list'},MSG.filter(m=>m.ch=
   if(HOST&&o.type=='blok'){m.nm=o.label;m.av=o.img}else if(HOST&&o.type=='call')m.it=1;if(REPLY)m.re=REPLY.nm+': '+REPLY.text.slice(0,60);
   REPLY=null;i.value='';db.collection('msg').doc().set(m);draw()};
  return E('div',{},list,REPLY&&E('div',{class:'re'},'Replying to '+REPLY.nm+': '+REPLY.text.slice(0,60)+' ',B('✕',()=>{REPLY=null;draw()},'x')),
-  o.ended?E('p',{class:'mu'},'Call ended. This tab closes soon.'):E('div',{class:'row'},E('input',{id:'ci','data-k':'ci'+ch,placeholder:'Message…',onkeydown:e=>e.key=='Enter'&&send()}),B('Send',send,'pri')))}
+  o.ended?E('p',{class:'mu'},'Call ended. This tab closes soon.'):E('div',{class:'row'},E('input',{id:'ci','data-k':'ci'+ch,placeholder:'Message…',onkeydown:e=>{if(e.key=='Enter')send()}}),B('Send',send,'pri')))}
 
 /* ---------- gate ---------- */
 const chans=()=>[{id:'main',label:'Gate'},...S.gate.chans.map(c=>({id:c.id,label:c.label,type:'blok',img:c.img})),...CALLS.filter(c=>c.st=='on'||(c.st=='end'&&c.end>Date.now())).map(c=>({id:'c'+c.id,label:'Call '+c.num,type:'call',c,ended:c.st=='end'}))];
