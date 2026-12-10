@@ -25,7 +25,7 @@ function authView(){let u,p;const go=async reg=>{const n=u.value.trim(),h=await 
  if(reg){if(r.exists)return toast('Name taken');await db.doc('acc/'+n.toLowerCase()).set({n,h,av:''})}else if(!r.exists||r.data().h!==h)return toast('Wrong name or password');
  try{localStorage.setItem('tnmb',JSON.stringify({u:n.toLowerCase(),h}))}catch(e){}login(n)};
  u=E('input',{placeholder:'Username'});p=E('input',{type:'password',placeholder:'Password',onkeydown:e=>e.key=='Enter'&&go(false)});
- return E('div',{class:'card'},E('h1',{},'THATS NOT MY BLOK'),E('div',{class:'row'},u),E('div',{class:'row'},p),E('div',{class:'row'},B('Log in',()=>go(false),'pri'),B('Create account',()=>go(true))))}
+ return E('div',{class:'card','data-auth':1},E('h1',{},'THATS NOT MY BLOK'),E('div',{class:'row'},u),E('div',{class:'row'},p),E('div',{class:'row'},B('Log in',()=>go(false),'pri'),B('Create account',()=>go(true))))}
 function login(n){ME={name:n};HOST=n.toLowerCase()=='tegbestyay';draw()}
 
 /* ---------- chat ---------- */
@@ -84,7 +84,7 @@ function foldersView(){const s=S.folders;return E('div',{},s.floors.map((f,fi)=>
 
 /* ---------- shell ---------- */
 const TABS={Gate:gateView,Discussion:()=>chatView('disc',{type:'disc'}),Info:infoView,Shop:shopView,Index:indexView,Folders:foldersView};
-function draw(){if(!ME)return root.replaceChildren(db?authView():E('p',{},'Could not connect to the database. Check the Firebase config.'));
+function draw(){if(!ME){if(!db)return root.replaceChildren(E('p',{},'Could not connect to the database. Check the Firebase config.'));if(!root.querySelector('[data-auth]'))root.replaceChildren(authView());return}
  const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,v=a&&a.value,p=a&&a.selectionStart,y=scrollY,L=S.gate.lives;
  root.replaceChildren(E('header',{},E('h1',{},'THATS NOT MY BLOK'),E('div',{class:'row'},E('span',{class:'lives'},'❤️ '+L),HB('−',()=>M('gate',g=>g.lives=Math.max(0,g.lives-1))),HB('+',()=>M('gate',g=>g.lives++)),E('small',{},ME.name+(HOST?' (host)':'')),
   B('📷',()=>{const f=E('input',{type:'file',accept:'image/*',onchange:async e=>{const d=await shrink(e.target.files[0],96,.7);await db.doc('acc/'+ME.name.toLowerCase()).set({av:d,n:ME.name},{merge:true})}});f.click()}),B('Log out',()=>{try{localStorage.removeItem('tnmb')}catch(e){}firebase.auth().signOut().then(()=>firebase.auth().signInAnonymously());ME=null;HOST=false;draw()}))),
