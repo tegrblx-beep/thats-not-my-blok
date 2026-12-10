@@ -4,6 +4,10 @@ let db,ME=null,HOST=false,tab='Gate',sub='main',REPLY=null,seen={};
 const DEF=()=>({gate:{lives:3,n:0,draft:{},round:null,chans:[]},info:{lists:[{t:'Bloks',rows:[]}],items:[{n:'',a:''},{n:'',a:''},{n:'',a:''}],upg:[]},shop:{cur:[],secs:[]},index:{secs:[]},folders:{floors:[]}});
 let S=DEF(),IM={},BG={},PRE=[],MSG=[],CALLS=[],VOTES=[],ACC={};
 const toast=t=>{let c=$('#toasts');if(!c){c=E('div',{id:'toasts'});document.body.append(c)}const d=E('div',{class:'toast'},t);c.append(d);setTimeout(()=>d.remove(),4500)};
+let EDITON=true;try{EDITON=localStorage.getItem('tnmb_edit')!=='0'}catch(e){}
+const ED=()=>HOST&&(tab=='Gate'||EDITON);
+const etog=E('button',{id:'edtog',onclick:()=>{EDITON=!EDITON;try{localStorage.setItem('tnmb_edit',EDITON?'1':'0')}catch(e){}draw()}});document.body.append(etog);
+const updTog=()=>{etog.style.display=ME&&HOST&&tab!='Gate'?'block':'none';etog.textContent=EDITON?'✏️ Editing: ON':'🔒 Editing: OFF'};
 let SET={snd:true,pop:true,bdg:true},SEEN={},INIT=Date.now(),MSGLOADED=false,AC=null;
 try{Object.assign(SET,JSON.parse(localStorage.getItem('tnmb_set')));SEEN=JSON.parse(localStorage.getItem('tnmb_seen'))||{};const i0=localStorage.getItem('tnmb_init');if(i0)INIT=+i0;else localStorage.setItem('tnmb_init',INIT)}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('tnmb_set',JSON.stringify(SET));localStorage.setItem('tnmb_seen',JSON.stringify(SEEN))}catch(e){}};
@@ -25,13 +29,13 @@ const col=n=>'hsl('+([...n].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360)+',45%,40%)
 const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function shrink(file,max,q){const b=await createImageBitmap(file),s=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return file.type=='image/jpeg'?c.toDataURL('image/jpeg',q):c.toDataURL('image/webp',q)}
 async function up(f){let d=await shrink(f,900,.88);if(d.length>900000)d=await shrink(f,600,.75);if(d.length>900000)d=await shrink(f,420,.7);const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);IM[id]=d;await db.doc('img/'+id).set({d});return id}
-const I=(v,f,ph,k,o)=>HOST?E('input',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value),...o}):E('span',{},v||'');
+const I=(v,f,ph,k,o)=>ED()?E('input',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value),...o}):E('span',{},v||'');
 const grow=e=>{const t=e.target;t.style.height='auto';t.style.height=Math.max(80,t.scrollHeight)+'px'};
-const T=(v,f,ph,k)=>{if(!HOST)return E('div',{class:'pre'},v||'');const t=E('textarea',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value),oninput:grow});setTimeout(()=>grow({target:t}));return t};
-const B=(t,f,c)=>E('button',{class:c,onclick:f},t),HB=(t,f,c)=>HOST?B(t,f,c):null,X=f=>HB('✕',f,'x');
-const img=(id,c='')=>IM[id]?E('img',{class:'im '+c,src:IM[id],'data-id':id,style:BG[id]?'--ibg:'+BG[id]:null}):E('div',{class:'im ph '+c,title:'Tap to add an image'},HOST?'+':'');
-const imgEd=(id,set)=>E('span',{class:'ie',onclick:()=>{if(HOST&&!id)pick(set)}},img(id),HOST&&id&&E('button',{title:'Change image',onclick:()=>pick(set)},'🖼'));
-const CK=(v,f)=>E('input',{type:'checkbox',checked:v,disabled:!HOST,onchange:e=>f(e.target.checked)});
+const T=(v,f,ph,k)=>{if(!ED())return E('div',{class:'pre'},v||'');const t=E('textarea',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value),oninput:grow});setTimeout(()=>grow({target:t}));return t};
+const B=(t,f,c)=>E('button',{class:c,onclick:f},t),HB=(t,f,c)=>ED()?B(t,f,c):null,HR=(t,f,c)=>HOST?B(t,f,c):null,X=f=>HB('✕',f,'x');
+const img=(id,c='')=>IM[id]?E('img',{class:'im '+c,src:IM[id],'data-id':id,style:BG[id]?'--ibg:'+BG[id]:null}):E('div',{class:'im ph '+c,title:'Tap to add an image'},ED()?'+':'');
+const imgEd=(id,set)=>E('span',{class:'ie',onclick:()=>{if(ED()&&!id)pick(set)}},img(id),ED()&&id&&E('button',{title:'Change image',onclick:()=>pick(set)},'🖼'));
+const CK=(v,f)=>E('input',{type:'checkbox',checked:v,disabled:!ED(),onchange:e=>f(e.target.checked)});
 function pick(cb){const o=E('div',{class:'ov',onclick:e=>{if(e.target==o)o.remove()}}),f=E('input',{type:'file',accept:'image/*',hidden:true,onchange:async e=>{const x=e.target.files[0];if(x){try{const id=await up(x);o.remove();cb(id)}catch(err){toast('Upload failed: '+(err.code||err.message))}}}});
  o.append(E('div',{class:'box'},E('h3',{},'Pick image (previous ones are saved)'),B('Upload new',()=>f.click(),'pri'),f,E('div',{class:'grid'},Object.keys(IM).map(id=>E('div',{style:'position:relative'},E('img',{class:'im big',src:IM[id],onclick:()=>{o.remove();cb(id)}}),E('button',{class:'x',style:'position:absolute;top:0;right:0',onclick:e=>{e.stopPropagation();if(confirm('Delete this saved image?')){delete IM[id];db.doc('img/'+id).delete();o.remove();pick(cb)}}},'✕')))),B('Close',()=>o.remove())));document.body.append(o)}
 const preSel=(k,cb)=>HOST&&PRE.some(p=>p.k==k)?B('Presets…',()=>presets(k,cb)):null;
@@ -88,7 +92,7 @@ function infoView(){const s=S.info;return E('div',{},
  E('div',{class:'card'},E('h3',{},'Items'),s.items.map((it,i)=>E('div',{class:'row'},I(it.n,v=>M('info',s=>s.items[i].n=v),'Item name','in'+i),I(it.a,v=>M('info',s=>s.items[i].a=v),'Amount','ia'+i),X(()=>M('info',s=>s.items.splice(i,1))))),HB('+ Add item slot',()=>M('info',s=>s.items.push({n:'',a:''})))),
  E('div',{class:'card'},E('h3',{},'Upgrades:'),s.upg.map((u,i)=>E('div',{class:'row'},'•',I(u,v=>M('info',s=>s.upg[i]=v),'Upgrade','up'+i),X(()=>M('info',s=>s.upg.splice(i,1))))),HB('+ Add upgrade',()=>M('info',s=>s.upg.push('')))))}
 function shopView(){const s=S.shop;return E('div',{},
- E('div',{class:'card'},E('h3',{},'Currency'),s.cur.map((c,i)=>E('div',{class:'row'},I(c.s,v=>M('shop',s=>s.cur[i].s=v),'Symbol','cs'+i,{style:'max-width:70px'}),E('b',{},c.a),HOST&&E('input',{type:'number',placeholder:'amount','data-k':'cd'+i,id:'cd'+i,style:'max-width:90px'}),
+ E('div',{class:'card'},E('h3',{},'Currency'),s.cur.map((c,i)=>E('div',{class:'row'},I(c.s,v=>M('shop',s=>s.cur[i].s=v),'Symbol','cs'+i,{style:'max-width:70px'}),E('b',{},c.a),ED()&&E('input',{type:'number',placeholder:'amount','data-k':'cd'+i,id:'cd'+i,style:'max-width:90px'}),
   HB('Add',()=>{const n=+$('#cd'+i).value||0;M('shop',s=>s.cur[i].a+=n)}),HB('Remove',()=>{const n=+$('#cd'+i).value||0;M('shop',s=>s.cur[i].a-=n)}),X(()=>M('shop',s=>s.cur.splice(i,1))))),HB('+ Add currency',()=>M('shop',s=>s.cur.push({s:'$',a:0})))),
  s.secs.map((sc,si)=>E('div',{class:'card'},E('div',{class:'row'},I(sc.t,v=>M('shop',s=>s.secs[si].t=v),'Section','st'+si),HB('Delete section',()=>M('shop',s=>s.secs.splice(si,1)),'x')),
   sc.items.map((it,i)=>E('div',{class:'row'},CK(it.b,v=>M('shop',s=>s.secs[si].items[i].b=v)),I(it.n,v=>M('shop',s=>s.secs[si].items[i].n=v),'Name','sn'+si+'_'+i),I(it.c,v=>M('shop',s=>s.secs[si].items[i].c=v),'Cost','sc'+si+'_'+i,{style:'max-width:90px'}),X(()=>M('shop',s=>s.secs[si].items.splice(i,1))),T(it.d,v=>M('shop',s=>s.secs[si].items[i].d=v),'Description','sd'+si+'_'+i))),
@@ -103,13 +107,13 @@ function foldersView(){const s=S.folders;return E('div',{},s.floors.map((f,fi)=>
 /* ---------- shell ---------- */
 const TABS={Gate:gateView,Discussion:()=>chatView('disc',{type:'disc'}),Info:infoView,Shop:shopView,Index:indexView,Folders:foldersView};
 let DQ=0,PD=false,PEND=false;
-function draw(){if(DQ)return;DQ=setTimeout(()=>{DQ=0;if(PD){PEND=true;return}drawNow()},16)}
+function draw(){if(DQ)return;DQ=setTimeout(()=>{DQ=0;updTog();if(PD){PEND=true;return}drawNow()},16)}
 const pup=()=>{PD=false;setTimeout(()=>{if(PEND){PEND=false;draw()}},0)};
 addEventListener('pointerdown',()=>{PD=true},true);addEventListener('pointerup',pup,true);addEventListener('pointercancel',pup,true);
 document.addEventListener('visibilitychange',()=>draw());addEventListener('focus',()=>draw());
 function drawNow(){if(!ME){if(!db)return root.replaceChildren(E('p',{},'Could not connect to the database. Check the Firebase config.'));if(!root.querySelector('[data-auth]'))root.replaceChildren(authView());return}
  const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,v=a&&a.value,p=a&&a.selectionStart,y=scrollY,L=S.gate.lives;markRead();const ol=root.querySelector('.list'),atB=!ol||ol.scrollHeight-ol.scrollTop-ol.clientHeight<40,ot=ol?ol.scrollTop:0;
- root.replaceChildren(E('header',{},E('h1',{},'THATS NOT MY BLOK'),E('div',{class:'row'},E('span',{class:'lives'},'❤️ '+L),HB('−',()=>M('gate',g=>g.lives=Math.max(0,g.lives-1))),HB('+',()=>M('gate',g=>g.lives++)),(ACC[ME.name.toLowerCase()]||{}).av?E('img',{class:'av',src:ACC[ME.name.toLowerCase()].av}):null,E('small',{},ME.name+(HOST?' (host)':'')),B('⚙',settings),
+ root.replaceChildren(E('header',{},E('h1',{},'THATS NOT MY BLOK'),E('div',{class:'row'},E('span',{class:'lives'},'❤️ '+L),HR('−',()=>M('gate',g=>g.lives=Math.max(0,g.lives-1))),HR('+',()=>M('gate',g=>g.lives++)),(ACC[ME.name.toLowerCase()]||{}).av?E('img',{class:'av',src:ACC[ME.name.toLowerCase()].av}):null,E('small',{},ME.name+(HOST?' (host)':'')),B('⚙',settings),
   B('📷 Profile',changePic),B('Log out',()=>{try{localStorage.removeItem('tnmb')}catch(e){}firebase.auth().signOut().then(()=>firebase.auth().signInAnonymously());ME=null;HOST=false;draw()}))),
   E('div',{class:'tabs'},Object.keys(TABS).map(t=>E('button',{class:t==tab?'on':'',onclick:()=>{tab=t;draw()}},t,t=='Discussion'?bd(unread('disc')):t=='Gate'?bd(gateUn()):null))),TABS[tab]());
  if(k){const n=root.querySelector('[data-k="'+k+'"]');if(n){n.value=v;n.focus();try{n.setSelectionRange(p,p)}catch(e){}}}{const nl=root.querySelector('.list');if(nl)nl.scrollTop=(atB||!ol||ol.dataset.ch!=nl.dataset.ch)?nl.scrollHeight:ot}scrollTo(0,y);{const n=SET.bdg?unread('disc')+gateUn():0;document.title=(n?'('+n+') ':'')+'THATS NOT MY BLOK'}
