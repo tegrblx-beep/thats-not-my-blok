@@ -14,6 +14,7 @@ const I=(v,f,ph,k,o)=>HOST?E('input',{value:v??'',placeholder:ph,'data-k':k,onch
 const T=(v,f,ph,k)=>HOST?E('textarea',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value)}):E('div',{class:'pre'},v||'');
 const B=(t,f,c)=>E('button',{class:c,onclick:f},t),HB=(t,f,c)=>HOST?B(t,f,c):null,X=f=>HB('✕',f,'x');
 const img=(id,c='')=>IM[id]?E('img',{class:'im '+c,src:IM[id]}):E('div',{class:'im ph '+c,title:'Tap to add an image'},HOST?'+':'');
+const imgEd=(id,set)=>E('span',{class:'ie',onclick:()=>{if(HOST&&!id)pick(set)}},img(id),HOST&&id&&E('button',{title:'Change image',onclick:()=>pick(set)},'🖼'));
 const CK=(v,f)=>E('input',{type:'checkbox',checked:v,disabled:!HOST,onchange:e=>f(e.target.checked)});
 function pick(cb){const o=E('div',{class:'ov',onclick:e=>{if(e.target==o)o.remove()}}),f=E('input',{type:'file',accept:'image/*',hidden:true,onchange:async e=>{const x=e.target.files[0];if(x){try{const id=await up(x);o.remove();cb(id)}catch(err){toast('Upload failed: '+(err.code||err.message))}}}});
  o.append(E('div',{class:'box'},E('h3',{},'Pick image (previous ones are saved)'),B('Upload new',()=>f.click(),'pri'),f,E('div',{class:'grid'},Object.keys(IM).map(id=>E('div',{style:'position:relative'},E('img',{class:'im big',src:IM[id],onclick:()=>{o.remove();cb(id)}}),E('button',{class:'x',style:'position:absolute;top:0;right:0',onclick:e=>{e.stopPropagation();if(confirm('Delete this saved image?')){delete IM[id];db.doc('img/'+id).delete();o.remove();pick(cb)}}},'✕')))),B('Close',()=>o.remove())));document.body.append(o)}
@@ -65,7 +66,7 @@ function gateView(){const G=S.gate,r=G.round,d=G.draft,cs=chans(),cur=cs.find(c=
 /* ---------- info / shop / index / folders ---------- */
 function infoView(){const s=S.info;return E('div',{},
  s.lists.map((L,li)=>E('div',{class:'card'},E('div',{class:'row'},I(L.t,v=>M('info',s=>s.lists[li].t=v),'List title','lt'+li),HB('Delete list',()=>M('info',s=>s.lists.splice(li,1)),'x')),
-  L.rows.map((r,i)=>E('div',{class:'row'},CK(r.c,v=>M('info',s=>s.lists[li].rows[i].c=v)),E('span',{onclick:()=>HOST&&pick(id=>M('info',s=>s.lists[li].rows[i].im=id))},img(r.im)),I(r.n,v=>M('info',s=>s.lists[li].rows[i].n=v),'Name','ln'+li+'_'+i),X(()=>M('info',s=>s.lists[li].rows.splice(i,1))))),
+  L.rows.map((r,i)=>E('div',{class:'row'},CK(r.c,v=>M('info',s=>s.lists[li].rows[i].c=v)),imgEd(r.im,id=>M('info',s=>s.lists[li].rows[i].im=id)),I(r.n,v=>M('info',s=>s.lists[li].rows[i].n=v),'Name','ln'+li+'_'+i),X(()=>M('info',s=>s.lists[li].rows.splice(i,1))))),
   HB('+ Add blok (upload or pick previous)',()=>pick(id=>M('info',s=>s.lists[li].rows.push({im:id,n:'',c:false}))))))
  ,HB('+ Add another list',()=>M('info',s=>s.lists.push({t:'New list',rows:[]}))),
  E('div',{class:'card'},E('h3',{},'Items'),s.items.map((it,i)=>E('div',{class:'row'},I(it.n,v=>M('info',s=>s.items[i].n=v),'Item name','in'+i),I(it.a,v=>M('info',s=>s.items[i].a=v),'Amount','ia'+i),X(()=>M('info',s=>s.items.splice(i,1))))),HB('+ Add item slot',()=>M('info',s=>s.items.push({n:'',a:''})))),
@@ -80,8 +81,7 @@ function indexView(){const s=S.index;return E('div',{},s.secs.map((sc,si)=>E('di
  sc.items.map((it,i)=>E('div',{class:'row'},I(it.n,v=>M('index',s=>s.secs[si].items[i].n=v),'Name','xn'+si+'_'+i),I(it.d,v=>M('index',s=>s.secs[si].items[i].d=v),'Description','xd'+si+'_'+i),X(()=>M('index',s=>s.secs[si].items.splice(i,1))))),HB('+ Add entry',()=>M('index',s=>s.secs[si].items.push({n:'',d:''}))))),HB('+ Add section',()=>M('index',s=>s.secs.push({t:'Section',items:[]}))))}
 function foldersView(){const s=S.folders;return E('div',{},s.floors.map((f,fi)=>E('div',{class:'card'},E('div',{class:'row'},E('b',{},'Floor'),I(f.n,v=>M('folders',s=>s.floors[fi].n=v),'Floor #','fn'+fi),HB('Delete floor',()=>M('folders',s=>s.floors.splice(fi,1)),'x')),
  f.rooms.map((r,ri)=>E('div',{class:'card'},E('div',{class:'row'},E('b',{},'Room'),I(r.n,v=>M('folders',s=>s.floors[fi].rooms[ri].n=v),'Room #','rn'+fi+'_'+ri),'📞',I(r.ph,v=>M('folders',s=>s.floors[fi].rooms[ri].ph=v),'Room phone number','rp'+fi+'_'+ri),X(()=>M('folders',s=>s.floors[fi].rooms.splice(ri,1)))),
-  r.bl.some(b=>b.im)&&E('div',{class:'row'},r.bl.filter(b=>b.im).map(b=>img(b.im))),
-  r.bl.map((b,bi)=>{const P=(k,ph)=>I(b[k],v=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi][k]=v),ph,k+fi+'_'+ri+'_'+bi);return E('div',{class:'row'},E('span',{onclick:()=>HOST&&pick(id=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi].im=id))},img(b.im)),P('n','Name'),P('id','ID'),P('job','Job'),P('d','Description'),X(()=>M('folders',s=>s.floors[fi].rooms[ri].bl.splice(bi,1))))}),
+  r.bl.map((b,bi)=>{const P=(k,ph)=>I(b[k],v=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi][k]=v),ph,k+fi+'_'+ri+'_'+bi);return E('div',{class:'row'},imgEd(b.im,id=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi].im=id)),P('n','Name'),P('id','ID'),P('job','Job'),P('d','Description'),X(()=>M('folders',s=>s.floors[fi].rooms[ri].bl.splice(bi,1))))}),
   HB('+ Add blok',()=>M('folders',s=>s.floors[fi].rooms[ri].bl.push({im:'',n:'',id:'',job:'',d:''}))))),HB('+ Add room',()=>M('folders',s=>s.floors[fi].rooms.push({n:'',ph:'',bl:[]}))))),HB('+ Add floor',()=>M('folders',s=>s.floors.push({n:'',rooms:[]}))))}
 
 /* ---------- shell ---------- */
@@ -111,7 +111,10 @@ setInterval(()=>{if(ME&&CALLS.some(c=>c.st=='end'))draw()},5000);
  ss(db.collection('acc'),async sn=>{ACC={};sn.docs.forEach(d=>ACC[d.id]=d.data());if(first&&!sn.metadata.fromCache){first=false;const fu=firebase.auth().currentUser;if(fu&&fu.email==HOSTN+'@blok.game')return login(HOSTN);try{const s=JSON.parse(localStorage.getItem('tnmb'));if(s&&ACC[s.u]&&ACC[s.u].h==s.h)return login(ACC[s.u].n||s.u)}catch(e){}}draw()});
  setTimeout(()=>{if(first){first=false;draw()}},4000)})();
 
-/* hover zoom: enlarges an image and lightens the background */
+/* hover = page background lightens, click = zoom in (not inside the preset/picker windows) */
 const zo=E('div',{id:'zoomov'}),zi=E('img',{id:'zoomimg'});document.body.append(zo,zi);
-document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.closest('img.im,img.av');
- if(t&&t.src){if(zi.src!==t.src)zi.src=t.src;zo.classList.add('on');zi.classList.add('on')}else{zo.classList.remove('on');zi.classList.remove('on')}});
+const unzoom=()=>{zo.classList.remove('on','hov');zi.classList.remove('on')};
+const zimg=e=>{const t=e.target.closest&&e.target.closest('img.im,img.av');return t&&t.src&&!t.closest('.ov')?t:null};
+document.addEventListener('mousemove',e=>{if(zo.classList.contains('on'))return;zo.classList.toggle('hov',!!zimg(e))});
+document.addEventListener('click',e=>{if(zo.classList.contains('on'))return;const t=zimg(e);if(t){zi.src=t.src;zo.classList.remove('hov');zo.classList.add('on');zi.classList.add('on')}});
+zo.onclick=unzoom;document.addEventListener('keydown',e=>{if(e.key=='Escape')unzoom()});
