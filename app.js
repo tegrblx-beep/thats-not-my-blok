@@ -3,85 +3,28 @@ const $=s=>document.querySelector(s),root=$('#app');
 let db,ME=null,HOST=false,tab='Gate',sub='main',REPLY=null,seen={};
 const DEF=()=>({gate:{lives:3,n:0,draft:{},round:null,chans:[]},info:{lists:[{t:'Bloks',rows:[]}],items:[{n:'',a:''},{n:'',a:''},{n:'',a:''}],upg:[]},shop:{cur:[],secs:[]},index:{secs:[]},folders:{floors:[]}});
 let S=DEF(),IM={},BG={},PRE=[],MSG=[],CALLS=[],VOTES=[],ACC={};
-const toast=t=>{const d=E('div',{id:'toast'},t);document.body.append(d);setTimeout(()=>d.remove(),3500)};
+const toast=t=>{let c=$('#toasts');if(!c){c=E('div',{id:'toasts'});document.body.append(c)}const d=E('div',{class:'toast'},t);c.append(d);setTimeout(()=>d.remove(),4500)};
+let SET={snd:true,pop:true,bdg:true},SEEN={},INIT=Date.now(),MSGLOADED=false,AC=null;
+try{Object.assign(SET,JSON.parse(localStorage.getItem('tnmb_set')));SEEN=JSON.parse(localStorage.getItem('tnmb_seen'))||{};const i0=localStorage.getItem('tnmb_init');if(i0)INIT=+i0;else localStorage.setItem('tnmb_init',INIT)}catch(e){}
+const saveSet=()=>{try{localStorage.setItem('tnmb_set',JSON.stringify(SET));localStorage.setItem('tnmb_seen',JSON.stringify(SEEN))}catch(e){}};
+const beep=()=>{if(!SET.snd)return;try{AC=AC||new AudioContext();AC.resume();const o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);o.frequency.value=880;g.gain.setValueAtTime(.15,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.25);o.start();o.stop(AC.currentTime+.26)}catch(e){}};
+document.addEventListener('pointerdown',()=>{try{AC=AC||new AudioContext();AC.resume()}catch(e){}},{once:true});
+const unread=ch=>ME?MSG.filter(m=>m.ch==ch&&m.by!=ME.name&&m.t>(SEEN[ch]||INIT)).length:0;
+const curCh=()=>tab=='Discussion'?'disc':tab=='Gate'&&sub!='main'?sub:null;
+const markRead=()=>{const ch=curCh();if(!ch||document.visibilityState!='visible')return;const t=Math.max(0,...MSG.filter(m=>m.ch==ch).map(m=>m.t));if(t>(SEEN[ch]||0)){SEEN[ch]=t;saveSet()}};
+const gateUn=()=>chans().filter(c=>c.id!='main').reduce((a,c)=>a+unread(c.id),0);
+const bd=n=>SET.bdg&&n?E('span',{class:'bd'},n):null;
+function notify(m){if(m.ch==curCh()&&document.visibilityState=='visible'&&document.hasFocus())return;const lb=m.ch=='disc'?'Discussion':(chans().find(c=>c.id==m.ch)||{}).label||'chat',tx='💬 '+(m.nm||m.by)+' ('+lb+'): '+String(m.text).slice(0,80);
+ beep();if(SET.pop){toast(tx);try{if(document.hidden&&window.Notification&&Notification.permission=='granted')new Notification('THATS NOT MY BLOK',{body:tx})}catch(e){}}}
+function settings(){const o=E('div',{class:'ov',onclick:e=>{if(e.target==o)o.remove()}}),row=(k,t)=>E('label',{class:'row'},E('input',{type:'checkbox',checked:SET[k],onchange:e=>{SET[k]=e.target.checked;saveSet();if(k=='pop'&&SET.pop&&window.Notification&&Notification.permission=='default')Notification.requestPermission();draw()}}),t);
+ o.append(E('div',{class:'box'},E('h3',{},'Settings'),row('snd','🔔 Message sound'),row('pop','💬 Message pop-up notifications'),row('bdg','🔴 Unread number badges'),E('div',{class:'row'},B('Test sound',()=>{const x=SET.snd;SET.snd=true;beep();SET.snd=x}),B('Close',()=>o.remove()))));document.body.append(o)}
+function changePic(){const f=E('input',{type:'file',accept:'image/*',style:'display:none',onchange:async e=>{try{const x=e.target.files[0];if(!x)return;const d=await shrink(x,128,.8);await db.doc('acc/'+ME.name.toLowerCase()).set({av:d,n:ME.name},{merge:true});toast('Profile picture updated')}catch(er){toast('Could not change picture: '+(er.code||er.message))}f.remove()}});document.body.append(f);f.click()}
 const sv=k=>db.doc('s/'+k).set(S[k]).catch(e=>toast('Could not save: '+(e.code||e.message)));
 const M=(k,f)=>{f(S[k]);sv(k);draw()};
 const col=n=>'hsl('+([...n].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360)+',45%,40%)';
 const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-let CUT=true;
-function cutBg(c) {
-  const cx = c.getContext('2d'), w = c.width, h = c.height;
-  const im = cx.getImageData(0, 0, w, h), p = im.data;
-  const tol = 4500; // handles light compression noise around solid backgrounds
-
-  const edges = [];
-  for (let x = 0; x < w; x += Math.max(1, Math.floor(w / 16))) {
-    edges.push([x, 0], [x, h - 1]);
-  }
-  for (let y = 0; y < h; y += Math.max(1, Math.floor(h / 16))) {
-    edges.push([0, y], [w - 1, y]);
-  }
-
-  const samples = edges.map(([x, y]) => {
-    const i = (y * w + x) * 4;
-    return [p[i], p[i + 1], p[i + 2]];
-  });
-
-  const bg = [0, 1, 2].map(k =>
-    Math.round(samples.reduce((sum, rgb) => sum + rgb[k], 0) / samples.length)
-  );
-
-  const spread = samples.reduce((maxD, rgb) => {
-    const d = Math.hypot(rgb[0] - bg[0], rgb[1] - bg[1], rgb[2] - bg[2]);
-    return Math.max(maxD, d);
-  }, 0);
-  if (spread > 90) return false;
-
-  const ok = i => {
-    const j = i * 4;
-    if (p[j + 3] === 0) return true;
-    const dr = p[j] - bg[0], dg = p[j + 1] - bg[1], db = p[j + 2] - bg[2];
-    return dr * dr + dg * dg + db * db <= tol;
-  };
-
-  const seen = new Uint8Array(w * h), st = [];
-  const push = i => {
-    if (!seen[i] && ok(i)) {
-      seen[i] = 1;
-      st.push(i);
-    }
-  };
-
-  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
-  for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
-
-  while (st.length) {
-    const i = st.pop(), x = i % w;
-    p[i * 4 + 3] = 0;
-    if (x > 0) push(i - 1);
-    if (x < w - 1) push(i + 1);
-    if (i >= w) push(i - w);
-    if (i < w * h - w) push(i + w);
-  }
-
-  cx.putImageData(im, 0, 0);
-  return true;
-}
-
-async function shrink(file, max, q, cut) {
-  const b = await createImageBitmap(file);
-  const s = Math.min(1, max / Math.max(b.width, b.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(b.width * s);
-  c.height = Math.round(b.height * s);
-  c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
-  if (cut && cutBg(c)) return c.toDataURL('image/webp', q);
-  if (file.type === 'image/png' || file.type === 'image/webp') {
-    return c.toDataURL('image/webp', q);
-  }
-  return c.toDataURL('image/jpeg', q);
-}
-async function up(f){let d=await shrink(f,900,.88,CUT);if(d.length>900000)d=await shrink(f,600,.75,CUT);if(d.length>900000)d=await shrink(f,420,.7,CUT);const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);IM[id]=d;await db.doc('img/'+id).set({d});return id}
+async function shrink(file,max,q){const b=await createImageBitmap(file),s=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return file.type=='image/jpeg'?c.toDataURL('image/jpeg',q):c.toDataURL('image/webp',q)}
+async function up(f){let d=await shrink(f,900,.88);if(d.length>900000)d=await shrink(f,600,.75);if(d.length>900000)d=await shrink(f,420,.7);const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);IM[id]=d;await db.doc('img/'+id).set({d});return id}
 const I=(v,f,ph,k,o)=>HOST?E('input',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value),...o}):E('span',{},v||'');
 const grow=e=>{const t=e.target;t.style.height='auto';t.style.height=Math.max(80,t.scrollHeight)+'px'};
 const T=(v,f,ph,k)=>{if(!HOST)return E('div',{class:'pre'},v||'');const t=E('textarea',{value:v??'',placeholder:ph,'data-k':k,onchange:e=>f(e.target.value),oninput:grow});setTimeout(()=>grow({target:t}));return t};
@@ -90,7 +33,7 @@ const img=(id,c='')=>IM[id]?E('img',{class:'im '+c,src:IM[id],'data-id':id,style
 const imgEd=(id,set)=>E('span',{class:'ie',onclick:()=>{if(HOST&&!id)pick(set)}},img(id),HOST&&id&&E('button',{title:'Change image',onclick:()=>pick(set)},'🖼'));
 const CK=(v,f)=>E('input',{type:'checkbox',checked:v,disabled:!HOST,onchange:e=>f(e.target.checked)});
 function pick(cb){const o=E('div',{class:'ov',onclick:e=>{if(e.target==o)o.remove()}}),f=E('input',{type:'file',accept:'image/*',hidden:true,onchange:async e=>{const x=e.target.files[0];if(x){try{const id=await up(x);o.remove();cb(id)}catch(err){toast('Upload failed: '+(err.code||err.message))}}}});
- o.append(E('div',{class:'box'},E('h3',{},'Pick image (previous ones are saved)'),B('Upload new',()=>f.click(),'pri'),E('label',{class:'mu'},' ',E('input',{type:'checkbox',checked:CUT,onchange:e=>{CUT=e.target.checked}}),' Remove plain background on upload'),f,E('div',{class:'grid'},Object.keys(IM).map(id=>E('div',{style:'position:relative'},E('img',{class:'im big',src:IM[id],onclick:()=>{o.remove();cb(id)}}),E('button',{class:'x',style:'position:absolute;top:0;right:0',onclick:e=>{e.stopPropagation();if(confirm('Delete this saved image?')){delete IM[id];db.doc('img/'+id).delete();o.remove();pick(cb)}}},'✕')))),B('Close',()=>o.remove())));document.body.append(o)}
+ o.append(E('div',{class:'box'},E('h3',{},'Pick image (previous ones are saved)'),B('Upload new',()=>f.click(),'pri'),f,E('div',{class:'grid'},Object.keys(IM).map(id=>E('div',{style:'position:relative'},E('img',{class:'im big',src:IM[id],onclick:()=>{o.remove();cb(id)}}),E('button',{class:'x',style:'position:absolute;top:0;right:0',onclick:e=>{e.stopPropagation();if(confirm('Delete this saved image?')){delete IM[id];db.doc('img/'+id).delete();o.remove();pick(cb)}}},'✕')))),B('Close',()=>o.remove())));document.body.append(o)}
 const preSel=(k,cb)=>HOST&&PRE.some(p=>p.k==k)?B('Presets…',()=>presets(k,cb)):null;
 function presets(k,cb){const o=E('div',{class:'ov',onclick:e=>{if(e.target==o)o.remove()}});o.append(E('div',{class:'box'},E('h3',{},'Presets (tap to use, ✕ to remove)'),PRE.filter(p=>p.k==k).map(p=>E('div',{class:'row'},E('button',{onclick:()=>{o.remove();cb(p.v)}},p.v.replace(/\n/g,' / ').slice(0,50)),B('✕',()=>{db.doc('pre/'+p.id).delete();PRE=PRE.filter(x=>x.id!=p.id);o.remove();presets(k,cb)},'x'))),B('Close',()=>o.remove())));document.body.append(o)}
 
@@ -110,7 +53,7 @@ function msgEl(m){if(m.it)return E('div',{class:'ital'},m.text,HOST&&B('✕',()=
  const rx=m.rx||{};
  return E('div',{class:'msg'},av,E('div',{class:'mb'},E('b',{},m.nm||m.by),' ',E('small',{},new Date(m.t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})),m.re&&E('div',{class:'re'},'↪ '+m.re),E('div',{},m.text),
   E('div',{class:'act'},Object.keys(rx).map(e=>E('button',{onclick:()=>react(m,e)},e+' '+rx[e].length)),['👍','❤️','😂','😮','😢'].map(e=>E('button',{onclick:()=>react(m,e)},e)),E('button',{onclick:()=>{REPLY={nm:m.nm||m.by,text:m.text};draw()}},'↪ reply'),HOST&&E('button',{onclick:()=>db.doc('msg/'+m.id).delete()},'🗑'))))}
-function chatView(ch,o={}){const list=E('div',{class:'list'},MSG.filter(m=>m.ch==ch).map(msgEl));setTimeout(()=>list.scrollTop=list.scrollHeight);
+function chatView(ch,o={}){const list=E('div',{class:'list','data-ch':ch},MSG.filter(m=>m.ch==ch).map(msgEl));
  const send=()=>{const i=$('#ci'),t=i.value.trim();if(!t||o.ended)return;const m={ch,t:Date.now(),text:t,by:ME.name};
   if(HOST&&o.type=='blok'){m.nm=o.label;m.av=o.img}else if(HOST&&o.type=='call')m.it=1;if(REPLY)m.re=REPLY.nm+': '+REPLY.text.slice(0,60);
   REPLY=null;i.value='';db.collection('msg').doc().set(m);draw()};
@@ -122,7 +65,7 @@ const chans=()=>[{id:'main',label:'Gate'},...S.gate.chans.map(c=>({id:c.id,label
 function startRound(){const d=S.gate.draft;M('gate',g=>{g.n++;const nm=(d.nm||(d.req||'').split('\n')[0]||d.id||'Blok '+g.n).trim();g.round={n:g.n,img:d.img||'',id:d.id||'',req:d.req||'',nm,vote:false,closed:false};g.chans.push({id:'b'+g.n,label:nm,img:d.img||''})});
  [['nm',d.nm],['id',d.id],['req',d.req]].forEach(([k,v])=>v&&!PRE.some(p=>p.k==k&&p.v==v)&&db.collection('pre').doc().set({k,v}));sub='b'+S.gate.n;draw()}
 function gateView(){const G=S.gate,r=G.round,d=G.draft,cs=chans(),cur=cs.find(c=>c.id==sub)||cs[0];
- const bar=E('div',{class:'tabs sub'},cs.map(c=>E('button',{class:c.id==cur.id?'on':'',onclick:()=>{sub=c.id;draw()}},c.label)));
+ const bar=E('div',{class:'tabs sub'},cs.map(c=>E('button',{class:c.id==cur.id?'on':'',onclick:()=>{sub=c.id;draw()}},c.label,c.id!='main'&&bd(unread(c.id)))));
  if(cur.id!='main'){const c=cur.c;return E('div',{},bar,E('div',{class:'row'},E('b',{},cur.label),cur.type=='call'&&!cur.ended&&(HOST||c.by==ME.name)&&B('📵 Hang up',()=>db.doc('calls/'+c.id).update({st:'end',end:Date.now()+60000}),'pri'),cur.type=='blok'&&HB('Remove tab',()=>M('gate',g=>g.chans=g.chans.filter(x=>x.id!=cur.id)),'x')),chatView(cur.id,cur))}
  const mine=VOTES.find(v=>v.id==ME.name.toLowerCase()&&r&&v.r==r.n),cnt=c=>VOTES.filter(v=>r&&v.r==r.n&&v.c==c).length;
  return E('div',{},bar,
@@ -159,12 +102,17 @@ function foldersView(){const s=S.folders;return E('div',{},s.floors.map((f,fi)=>
 
 /* ---------- shell ---------- */
 const TABS={Gate:gateView,Discussion:()=>chatView('disc',{type:'disc'}),Info:infoView,Shop:shopView,Index:indexView,Folders:foldersView};
-function draw(){if(!ME){if(!db)return root.replaceChildren(E('p',{},'Could not connect to the database. Check the Firebase config.'));if(!root.querySelector('[data-auth]'))root.replaceChildren(authView());return}
- const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,v=a&&a.value,p=a&&a.selectionStart,y=scrollY,L=S.gate.lives;
- root.replaceChildren(E('header',{},E('h1',{},'THATS NOT MY BLOK'),E('div',{class:'row'},E('span',{class:'lives'},'❤️ '+L),HB('−',()=>M('gate',g=>g.lives=Math.max(0,g.lives-1))),HB('+',()=>M('gate',g=>g.lives++)),E('small',{},ME.name+(HOST?' (host)':'')),
-  B('📷',()=>{const f=E('input',{type:'file',accept:'image/*',onchange:async e=>{const d=await shrink(e.target.files[0],96,.7);await db.doc('acc/'+ME.name.toLowerCase()).set({av:d,n:ME.name},{merge:true})}});f.click()}),B('Log out',()=>{try{localStorage.removeItem('tnmb')}catch(e){}firebase.auth().signOut().then(()=>firebase.auth().signInAnonymously());ME=null;HOST=false;draw()}))),
-  E('div',{class:'tabs'},Object.keys(TABS).map(t=>E('button',{class:t==tab?'on':'',onclick:()=>{tab=t;draw()}},t))),TABS[tab]());
- if(k){const n=root.querySelector('[data-k="'+k+'"]');if(n){n.value=v;n.focus();try{n.setSelectionRange(p,p)}catch(e){}}}scrollTo(0,y);
+let DQ=0,PD=false,PEND=false;
+function draw(){if(DQ)return;DQ=setTimeout(()=>{DQ=0;if(PD){PEND=true;return}drawNow()},16)}
+const pup=()=>{PD=false;setTimeout(()=>{if(PEND){PEND=false;draw()}},0)};
+addEventListener('pointerdown',()=>{PD=true},true);addEventListener('pointerup',pup,true);addEventListener('pointercancel',pup,true);
+document.addEventListener('visibilitychange',()=>draw());addEventListener('focus',()=>draw());
+function drawNow(){if(!ME){if(!db)return root.replaceChildren(E('p',{},'Could not connect to the database. Check the Firebase config.'));if(!root.querySelector('[data-auth]'))root.replaceChildren(authView());return}
+ const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,v=a&&a.value,p=a&&a.selectionStart,y=scrollY,L=S.gate.lives;markRead();const ol=root.querySelector('.list'),atB=!ol||ol.scrollHeight-ol.scrollTop-ol.clientHeight<40,ot=ol?ol.scrollTop:0;
+ root.replaceChildren(E('header',{},E('h1',{},'THATS NOT MY BLOK'),E('div',{class:'row'},E('span',{class:'lives'},'❤️ '+L),HB('−',()=>M('gate',g=>g.lives=Math.max(0,g.lives-1))),HB('+',()=>M('gate',g=>g.lives++)),(ACC[ME.name.toLowerCase()]||{}).av?E('img',{class:'av',src:ACC[ME.name.toLowerCase()].av}):null,E('small',{},ME.name+(HOST?' (host)':'')),B('⚙',settings),
+  B('📷 Profile',changePic),B('Log out',()=>{try{localStorage.removeItem('tnmb')}catch(e){}firebase.auth().signOut().then(()=>firebase.auth().signInAnonymously());ME=null;HOST=false;draw()}))),
+  E('div',{class:'tabs'},Object.keys(TABS).map(t=>E('button',{class:t==tab?'on':'',onclick:()=>{tab=t;draw()}},t,t=='Discussion'?bd(unread('disc')):t=='Gate'?bd(gateUn()):null))),TABS[tab]());
+ if(k){const n=root.querySelector('[data-k="'+k+'"]');if(n){n.value=v;n.focus();try{n.setSelectionRange(p,p)}catch(e){}}}{const nl=root.querySelector('.list');if(nl)nl.scrollTop=(atB||!ol||ol.dataset.ch!=nl.dataset.ch)?nl.scrollHeight:ot}scrollTo(0,y);{const n=SET.bdg?unread('disc')+gateUn():0;document.title=(n?'('+n+') ':'')+'THATS NOT MY BLOK'}
  const pop=$('#pop');pop.replaceChildren();if(HOST)CALLS.filter(c=>c.st=='ring').forEach(c=>{const rm=S.folders.floors.flatMap(f=>f.rooms.map(r=>({r,f}))).find(x=>x.r.ph&&x.r.ph==c.num);
   pop.append(E('div',{class:'card'},E('b',{},'📞 '+c.by+' is calling '+c.num),rm&&E('div',{class:'mu'},'Room '+rm.r.n+', floor '+rm.f.n),E('div',{class:'row'},B('Accept',()=>db.doc('calls/'+c.id).update({st:'on'}),'pri'),B('Decline',()=>db.doc('calls/'+c.id).update({st:'no'})))))})}
 setInterval(()=>{if(ME&&CALLS.some(c=>c.st=='end'))draw()},5000);
@@ -178,7 +126,7 @@ setInterval(()=>{if(ME&&CALLS.some(c=>c.st=='end'))draw()},5000);
  ss(db.collection('s'),sn=>{S=DEF();sn.docs.forEach(d=>S[d.id]={...S[d.id],...structuredClone(d.data())});draw()});
  ss(db.collection('img'),sn=>{IM={};BG={};sn.docs.forEach(d=>{IM[d.id]=d.data().d;BG[d.id]=d.data().bg||''});draw()});
  ss(db.collection('pre'),sn=>{PRE=sn.docs.map(d=>({...d.data(),id:d.id}));draw()});
- ss(db.collection('msg').orderBy('t'),sn=>{MSG=sn.docs.map(d=>({...d.data(),id:d.id}));draw()});
+ ss(db.collection('msg').orderBy('t'),sn=>{const old=new Set(MSG.map(m=>m.id)),was=MSGLOADED;MSG=sn.docs.map(d=>({...d.data(),id:d.id}));MSGLOADED=true;if(was&&ME)MSG.filter(m=>!old.has(m.id)&&m.by!=ME.name).forEach(notify);draw()});
  ss(db.collection('v'),sn=>{VOTES=sn.docs.map(d=>({...d.data(),id:d.id}));draw()});
  ss(db.collection('calls'),sn=>{CALLS=sn.docs.map(d=>({...d.data(),id:d.id}));CALLS.forEach(c=>{if(ME&&c.by==ME.name&&seen[c.id]=='ring'&&c.st!='ring'){if(c.st=='on'){toast('Call accepted');sub='c'+c.id}else if(c.st=='no')toast('Call declined')}seen[c.id]=c.st});draw()});
  ss(db.collection('acc'),async sn=>{ACC={};sn.docs.forEach(d=>ACC[d.id]=d.data());if(first&&!sn.metadata.fromCache){first=false;const fu=firebase.auth().currentUser;if(fu&&fu.email==HOSTN+'@blok.game')return login(HOSTN);try{const s=JSON.parse(localStorage.getItem('tnmb'));if(s&&ACC[s.u]&&ACC[s.u].h==s.h)return login(ACC[s.u].n||s.u)}catch(e){}}draw()});
