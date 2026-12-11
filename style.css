@@ -129,3 +129,7 @@ span.amtin{background:var(--ac);color:#000;font-weight:800;border-radius:999px;p
 .uname{flex:1;min-width:0;font-weight:600}input.uname{font-weight:400}
 .qty{display:flex;align-items:center;gap:6px}.qty button{padding:0 9px}
 .item.bought{opacity:1;border-color:var(--ac)}.item.bought .iname{text-decoration:none}
+/* extra features */
+.banner{background:var(--ac);color:#000;font-weight:700;padding:8px 14px;border-radius:10px;margin:8px 0;text-align:center;animation:pop .2s}
+.srch{width:100%;box-sizing:border-box;margin:8px 0}
+.notes{width:100%;min-height:50vh;box-sizing:border-box}
