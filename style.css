@@ -100,7 +100,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ac);box-
 .item:hover{transform:translateY(-2px);border-color:var(--ac)}.item.bought{opacity:.55}.item.bought .iname{text-decoration:line-through}
 .ih{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .iname{font-weight:800;font-size:17px}input.iname{flex:1;min-width:0;font-size:15px}
-span.price{background:var(--ac);color:#000;font-weight:800;border-radius:999px;padding:2px 10px;white-space:nowrap;font-size:14px}.price:empty{display:none}input.price{width:90px;font-weight:700}
+span.price{background:var(--ac);color:#000;font-weight:800;border-radius:999px;padding:2px 10px;white-space:nowrap;font-size:14px}span.price:empty{display:none}input.price{width:90px;font-weight:700}
 .if{display:flex;align-items:center;justify-content:space-between;margin-top:auto;gap:8px}.sold{color:#4c4;font-weight:700}.chk{display:flex;gap:6px;align-items:center}
 .entry{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:10px;padding:10px 14px;margin:8px 0}
 .eh{display:flex;align-items:center;gap:8px;margin-bottom:4px}.ename{font-weight:800;font-size:17px}input.ename{flex:1;font-size:15px}
@@ -124,7 +124,7 @@ span.price{background:var(--ac);color:#000;font-weight:800;border-radius:999px;p
 .inv{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-bottom:8px}
 .slot{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px 12px;box-shadow:var(--sh)}
 .slot .iname{flex:1;min-width:0}.amt2{display:flex;align-items:center;gap:4px}.amt2 button{padding:0 9px}
-span.amtin{background:var(--ac);color:#000;font-weight:800;border-radius:999px;padding:2px 12px}.amtin:empty{display:none}input.amtin{width:70px;text-align:center;font-weight:700}
+span.amtin{background:var(--ac);color:#000;font-weight:800;border-radius:999px;padding:2px 12px}span.amtin:empty{display:none}input.amtin{width:70px;text-align:center;font-weight:700}
 .upg{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:10px;padding:8px 12px;margin:6px 0}
 .uname{flex:1;min-width:0;font-weight:600}input.uname{font-weight:400}
 .qty{display:flex;align-items:center;gap:6px}.qty button{padding:0 9px}
