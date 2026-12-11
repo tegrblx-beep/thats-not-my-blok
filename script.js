@@ -18,7 +18,7 @@ const curCh=()=>tab=='Discussion'?'disc':tab=='Gate'&&sub!='main'?sub:null;
 const markRead=()=>{const ch=curCh();if(!ch||document.visibilityState!='visible')return;const t=Math.max(0,...MSG.filter(m=>m.ch==ch).map(m=>m.t));if(t>(SEEN[ch]||0)){SEEN[ch]=t;saveSet()}};
 const gateUn=()=>chans().filter(c=>c.id!='main').reduce((a,c)=>a+unread(c.id),0);
 const bd=n=>SET.bdg&&n?E('span',{class:'bd'},n):null;
-function notify(m){const mn=mentioned(m);if(!mn&&m.ch==curCh()&&document.visibilityState=='visible'&&document.hasFocus())return;const lb=m.ch=='disc'?'Discussion':(chans().find(c=>c.id==m.ch)||{}).label||'chat',tx=(mn?'📣 ':'💬 ')+(m.nm||m.by)+(mn?' mentioned you':'')+' ('+lb+'): '+String(m.text).slice(0,80);
+function notify(m){if(!HOST&&m.ch=='disc'&&LK().Discussion)return;const mn=mentioned(m);if(!mn&&m.ch==curCh()&&document.visibilityState=='visible'&&document.hasFocus())return;const lb=m.ch=='disc'?'Discussion':(chans().find(c=>c.id==m.ch)||{}).label||'chat',tx=(mn?'📣 ':'💬 ')+(m.nm||m.by)+(mn?' mentioned you':'')+' ('+lb+'): '+String(m.text).slice(0,80);
  beep();if(SET.pop){toast(tx);try{if(document.hidden&&window.Notification&&Notification.permission=='granted')new Notification('THATS NOT MY BLOK',{body:tx})}catch(e){}}}
 function settings(){const o=E('div',{class:'ov',onclick:e=>{if(e.target==o)o.remove()}}),row=(k,t)=>E('label',{class:'row'},E('input',{type:'checkbox',checked:SET[k],onchange:e=>{SET[k]=e.target.checked;saveSet();if(k=='pop'&&SET.pop&&window.Notification&&Notification.permission=='default')Notification.requestPermission();draw()}}),t);
  o.append(E('div',{class:'box'},E('h3',{},'Settings'),row('snd','🔔 Message sound'),row('pop','💬 Message pop-up notifications'),row('bdg','🔴 Unread number badges'),E('div',{class:'row'},B('Test sound',()=>{const x=SET.snd;SET.snd=true;beep();SET.snd=x}),B('Close',()=>o.remove()))));document.body.append(o)}
@@ -80,6 +80,9 @@ function chatView(ch,o={}){const ms=MSG.filter(m=>m.ch==ch),list=E('div',{class:
 const chans=()=>[{id:'main',label:'Gate'},...S.gate.chans.map(c=>({id:c.id,label:c.label,type:'blok',img:c.img})),...CALLS.filter(c=>c.st=='on'||(c.st=='end'&&c.end>Date.now())).map(c=>({id:'c'+c.id,label:'Call '+c.num,type:'call',c,ended:c.st=='end'}))];
 function startRound(){const d=S.gate.draft;M('gate',g=>{g.n++;const nm=(d.nm||(d.req||'').split('\n')[0]||d.id||'Blok '+g.n).trim();g.round={n:g.n,img:d.img||'',id:d.id||'',req:d.req||'',nm,vote:false,closed:false};g.chans.push({id:'b'+g.n,label:nm,img:d.img||''})});
  [['nm',d.nm],['id',d.id],['req',d.req]].forEach(([k,v])=>v&&!PRE.some(p=>p.k==k&&p.v==v)&&db.collection('pre').doc().set({k,v}));sub='b'+S.gate.n;draw()}
+const PROBS=G=>E('div',{class:'card'},E('h3',{},'⚠️ Problems'),(G.problems||[]).length?null:E('p',{class:'mu'},HOST?'No problems. Add one below.':'No problems right now.'),
+ (G.problems||[]).map((p,i)=>E('div',{class:'row prob'+(p.f?' fixed':'')},HOST?E('input',{type:'checkbox',checked:p.f,title:'Mark fixed',onchange:e=>M('gate',g=>g.problems[i].f=e.target.checked)}):(p.f?'✅':'⚠️'),I(p.t,v=>M('gate',g=>g.problems[i].t=v),'Describe the problem…','pb'+i),X(()=>M('gate',g=>g.problems.splice(i,1))))),
+ HB('+ Add problem',()=>M('gate',g=>{(g.problems=g.problems||[]).push({t:'',f:false})})));
 function gateView(){const G=S.gate,r=G.round,d=G.draft,cs=chans(),cur=cs.find(c=>c.id==sub)||cs[0];
  const bar=E('div',{class:'tabs sub'},cs.map(c=>E('button',{class:c.id==cur.id?'on':'',onclick:()=>{sub=c.id;draw()}},c.label,c.id!='main'&&bd(unread(c.id)))));
  if(cur.id!='main'){const c=cur.c;return E('div',{},bar,E('div',{class:'row'},E('b',{},cur.label),cur.type=='call'&&!cur.ended&&(HOST||c.by==ME.name)&&B('📵 Hang up',()=>db.doc('calls/'+c.id).update({st:'end',end:Date.now()+60000}),'pri'),cur.type=='blok'&&HB('Remove tab',()=>M('gate',g=>g.chans=g.chans.filter(x=>x.id!=cur.id)),'x')),chatView(cur.id,cur))}
@@ -93,7 +96,7 @@ function gateView(){const G=S.gate,r=G.round,d=G.draft,cs=chans(),cur=cs.find(c=
    E('div',{class:'row'},E('b',{},r.vote?'🟢 Voting open':'🔴 Voting closed'),HOST&&B(r.vote?'Close voting':'Open voting',()=>M('gate',g=>{g.round.vote=!g.round.vote;g.round.closed=!g.round.vote}),'pri'),HB('End round',()=>M('gate',g=>g.round=null),'x')),
    r.vote&&E('div',{class:'row'},B('✅ Let in',()=>db.doc('v/'+ME.name.toLowerCase()).set({r:r.n,c:'in'}),mine&&mine.c=='in'?'pri':''),B('🚫 Deny',()=>db.doc('v/'+ME.name.toLowerCase()).set({r:r.n,c:'no'}),mine&&mine.c=='no'?'pri':'')),
    (HOST||r.closed)&&E('div',{},'Votes → Let in: '+cnt('in')+' · Deny: '+cnt('no'))):E('p',{class:'empty'},'No round yet.'),
-  E('div',{class:'card'},E('h3',{},'📞 Phone'),E('div',{class:'row'},E('input',{id:'num','data-k':'num',placeholder:'Phone number'}),B('Call',()=>{const n=$('#num').value.trim();if(!n)return;db.collection('calls').doc().set({num:n,by:ME.name,st:'ring',t:Date.now()});toast('Calling '+n+'…');$('#num').value=''}))))}
+  PROBS(G),E('div',{class:'card'},E('h3',{},'📞 Phone'),E('div',{class:'row'},E('input',{id:'num','data-k':'num',placeholder:'Phone number'}),B('Call',()=>{const n=$('#num').value.trim();if(!n)return;db.collection('calls').doc().set({num:n,by:ME.name,st:'ring',t:Date.now()});toast('Calling '+n+'…');$('#num').value=''}))))}
 
 /* ---------- info / shop / index / folders ---------- */
 function infoView(){const s=S.info;return E('div',{},
@@ -103,14 +106,30 @@ function infoView(){const s=S.info;return E('div',{},
  ,HB('+ Add another list',()=>M('info',s=>s.lists.push({t:'New list',rows:[]}))),
  E('div',{class:'card'},E('h3',{},'Items'),s.items.map((it,i)=>E('div',{class:'row'},I(it.n,v=>M('info',s=>s.items[i].n=v),'Item name','in'+i),I(it.a,v=>M('info',s=>s.items[i].a=v),'Amount','ia'+i),X(()=>M('info',s=>s.items.splice(i,1))))),HB('+ Add item slot',()=>M('info',s=>s.items.push({n:'',a:''})))),
  E('div',{class:'card'},E('h3',{},'Upgrades:'),s.upg.map((u,i)=>E('div',{class:'row'},'•',I(u,v=>M('info',s=>s.upg[i]=v),'Upgrade','up'+i),X(()=>M('info',s=>s.upg.splice(i,1))))),HB('+ Add upgrade',()=>M('info',s=>s.upg.push('')))))}
-function shopView(){const s=S.shop;return E('div',{},!s.cur.length&&!s.secs.length&&E('p',{class:'empty'},ED()?'Nothing here yet. Add a currency or a shop section below.':'The shop is empty.'),
- E('div',{class:'card'},E('h3',{},'Currency'),s.cur.map((c,i)=>E('div',{class:'row'},I(c.s,v=>M('shop',s=>s.cur[i].s=v),'Symbol','cs'+i,{style:'max-width:70px'}),E('b',{},c.a),ED()&&E('input',{type:'number',placeholder:'amount','data-k':'cd'+i,id:'cd'+i,style:'max-width:90px'}),
-  HB('Add',()=>{const n=+$('#cd'+i).value||0;M('shop',s=>s.cur[i].a+=n)}),HB('Remove',()=>{const n=+$('#cd'+i).value||0;M('shop',s=>s.cur[i].a-=n)}),X(()=>M('shop',s=>s.cur.splice(i,1))))),HB('+ Add currency',()=>M('shop',s=>s.cur.push({s:'$',a:0})))),
- s.secs.map((sc,si)=>E('div',{class:'card'},E('div',{class:'row'},I(sc.t,v=>M('shop',s=>s.secs[si].t=v),'Section','st'+si),HB('Delete section',()=>M('shop',s=>s.secs.splice(si,1)),'x')),
-  sc.items.map((it,i)=>E('div',{class:'row'},CK(it.b,v=>M('shop',s=>s.secs[si].items[i].b=v)),I(it.n,v=>M('shop',s=>s.secs[si].items[i].n=v),'Name','sn'+si+'_'+i),I(it.c,v=>M('shop',s=>s.secs[si].items[i].c=v),'Cost','sc'+si+'_'+i,{style:'max-width:90px'}),X(()=>M('shop',s=>s.secs[si].items.splice(i,1))),T(it.d,v=>M('shop',s=>s.secs[si].items[i].d=v),'Description','sd'+si+'_'+i))),
-  HB('+ Add buyable',()=>M('shop',s=>s.secs[si].items.push({n:'',d:'',c:'',b:false}))))),HB('+ Add section',()=>M('shop',s=>s.secs.push({t:'Section',items:[]}))))}
-function indexView(){const s=S.index;return E('div',{},!s.secs.length&&E('p',{class:'empty'},ED()?'The index is empty. Add a section below.':'The index is empty.'),s.secs.map((sc,si)=>E('div',{class:'card'},E('div',{class:'row'},I(sc.t,v=>M('index',s=>s.secs[si].t=v),'Section','xt'+si),HB('Delete section',()=>M('index',s=>s.secs.splice(si,1)),'x')),
- sc.items.map((it,i)=>E('div',{class:'row'},I(it.n,v=>M('index',s=>s.secs[si].items[i].n=v),'Name','xn'+si+'_'+i),X(()=>M('index',s=>s.secs[si].items.splice(i,1))),T(it.d,v=>M('index',s=>s.secs[si].items[i].d=v),'Description','xd'+si+'_'+i))),HB('+ Add entry',()=>M('index',s=>s.secs[si].items.push({n:'',d:''}))))),HB('+ Add section',()=>M('index',s=>s.secs.push({t:'Section',items:[]}))))}
+const OKT=new Set(['B','STRONG','I','EM','U','S','STRIKE','UL','OL','LI','BR','DIV','P','SPAN','H3','H4','FONT','MARK']);
+const STY=/^\s*(color|background-color|font-weight|font-style|text-decoration|text-decoration-line)\s*:\s*[#\w\s(),.%-]+$/i;
+function clean(h){const t=document.createElement('template');t.innerHTML=h;const w=n=>{[...n.childNodes].forEach(c=>{if(c.nodeType==3)return;if(c.nodeType!=1){c.remove();return}w(c);if(!OKT.has(c.tagName)){c.replaceWith(...c.childNodes);return}
+ [...c.attributes].forEach(a=>{if(a.name=='style'){const v=a.value.split(';').filter(d=>STY.test(d)&&!/url|expression/i.test(d)).join(';');v?c.setAttribute('style',v):c.removeAttribute('style')}else if(!(a.name=='color'&&c.tagName=='FONT'&&/^#?\w+$/.test(a.value)))c.removeAttribute(a.name)})})};w(t.content);return t.innerHTML}
+const RT=(v,f,k)=>{if(!ED()){const d=E('div',{class:'rt'});d.innerHTML=clean(v||'');return d}
+ const ed=E('div',{class:'rt ed',contenteditable:'true','data-k':k,'data-ph':'Description…',onblur:()=>{const h=clean(ed.innerHTML);if(h!==clean(v||''))f(h)}});ed.innerHTML=clean(v||'');
+ const cm=(l,c,a,t)=>E('button',{type:'button',title:t,onmousedown:e=>e.preventDefault(),onclick:()=>{ed.focus();try{document.execCommand('styleWithCSS',false,true);document.execCommand(c,false,a)}catch(e){}}},l),
+ sw=(c,t)=>cm(E('span',{class:'cd',style:'background:'+c}),'foreColor',c,t);
+ return E('div',{class:'rtw'},E('div',{class:'rtb'},cm(E('b',{},'B'),'bold',null,'Bold'),cm(E('i',{},'I'),'italic',null,'Italic'),cm(E('u',{},'U'),'underline',null,'Underline'),cm(E('s',{},'S'),'strikeThrough',null,'Strikethrough'),cm('• List','insertUnorderedList',null,'Bullet list'),
+  sw('#e0b341','Gold'),sw('#ff5555','Red'),sw('#4cd964','Green'),sw('#5aa9ff','Blue'),cm('🖍','hiliteColor','#e0b34166','Highlight'),cm('✖','removeFormat',null,'Clear formatting')),ed)};
+function shopView(){const s=S.shop;return E('div',{},
+ !s.cur.length&&!s.secs.length&&E('p',{class:'empty'},ED()?'Nothing here yet. Add a currency or a shop section below.':'The shop is empty.'),
+ E('div',{class:'wallet'},s.cur.map((c,i)=>E('div',{class:'coin'},ED()?I(c.s,v=>M('shop',s=>s.cur[i].s=v),'Sym','cs'+i,{style:'width:60px'}):E('span',{class:'sym'},c.s),E('b',{class:'amt'},c.a),
+  ED()&&E('input',{type:'number',placeholder:'amount',id:'cd'+i,'data-k':'cd'+i,style:'width:90px'}),HB('Add',()=>{const n=+$('#cd'+i).value||0;M('shop',s=>s.cur[i].a+=n)}),HB('Remove',()=>{const n=+$('#cd'+i).value||0;M('shop',s=>s.cur[i].a-=n)}),X(()=>M('shop',s=>s.cur.splice(i,1))))),HB('+ Currency',()=>M('shop',s=>s.cur.push({s:'🪙',a:0})))),
+ s.secs.map((sc,si)=>E('section',{},E('div',{class:'sech'},I(sc.t,v=>M('shop',s=>s.secs[si].t=v),'Section name','st'+si,{class:'secname'}),E('span',{class:'cnt'},sc.items.length+(sc.items.length==1?' item':' items')),HB('Delete section',()=>M('shop',s=>s.secs.splice(si,1)),'x')),
+  E('div',{class:'shgrid'},sc.items.map((it,i)=>E('div',{class:'item'+(it.b?' bought':'')},
+   E('div',{class:'ih'},I(it.n,v=>M('shop',s=>s.secs[si].items[i].n=v),'Item name','sn'+si+'_'+i,{class:'iname'}),I(it.c,v=>M('shop',s=>s.secs[si].items[i].c=v),'Cost','sc'+si+'_'+i,{class:'price'})),
+   RT(it.d,v=>M('shop',s=>s.secs[si].items[i].d=v),'sd'+si+'_'+i),
+   E('div',{class:'if'},HOST?E('label',{class:'chk'},E('input',{type:'checkbox',checked:it.b,onchange:e=>M('shop',s=>s.secs[si].items[i].b=e.target.checked)}),' Bought'):(it.b?E('span',{class:'sold'},'✓ Bought'):E('span',{class:'mu'},'Available')),X(()=>M('shop',s=>s.secs[si].items.splice(i,1))))))),
+  HB('+ Add item',()=>M('shop',s=>s.secs[si].items.push({n:'',d:'',c:'',b:false}))))),HB('+ Add section',()=>M('shop',s=>s.secs.push({t:'Section',items:[]}))))}
+function indexView(){const s=S.index;return E('div',{},!s.secs.length&&E('p',{class:'empty'},ED()?'The index is empty. Add a section below.':'The index is empty.'),
+ s.secs.map((sc,si)=>E('section',{},E('div',{class:'sech'},I(sc.t,v=>M('index',s=>s.secs[si].t=v),'Section name','xt'+si,{class:'secname'}),E('span',{class:'cnt'},sc.items.length+(sc.items.length==1?' entry':' entries')),HB('Delete section',()=>M('index',s=>s.secs.splice(si,1)),'x')),
+  sc.items.map((it,i)=>E('div',{class:'entry'},E('div',{class:'eh'},I(it.n,v=>M('index',s=>s.secs[si].items[i].n=v),'Entry name','xn'+si+'_'+i,{class:'ename'}),X(()=>M('index',s=>s.secs[si].items.splice(i,1)))),RT(it.d,v=>M('index',s=>s.secs[si].items[i].d=v),'xd'+si+'_'+i))),
+  HB('+ Add entry',()=>M('index',s=>s.secs[si].items.push({n:'',d:''}))))),HB('+ Add section',()=>M('index',s=>s.secs.push({t:'Section',items:[]}))))}
 function foldersView(){const s=S.folders,F=(l,el)=>E('div',{class:'fld'},E('label',{},l),el);
  return E('div',{},!s.floors.length&&E('p',{class:'empty'},ED()?'No floors yet. Add one below.':'No floors yet.'),s.floors.map((f,fi)=>E('div',{class:'floor'},
   E('div',{class:'fh'},E('span',{class:'tag'},'FLOOR'),I(f.n,v=>M('folders',s=>s.floors[fi].n=v),'#','fn'+fi,{class:'big'}),HB('Delete floor',()=>M('folders',s=>s.floors.splice(fi,1)),'x')),
@@ -119,7 +138,7 @@ function foldersView(){const s=S.folders,F=(l,el)=>E('div',{class:'fld'},E('labe
    E('div',{class:'sec'},'Bloks in this room ('+r.bl.length+')'),
    r.bl.map((b,bi)=>{const P=k=>I(b[k],v=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi][k]=v),'',k+fi+'_'+ri+'_'+bi);
     return E('div',{class:'blok'},E('div',{class:'bimg'},imgEd(b.im,id=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi].im=id))),
-     E('div',{class:'bf'},E('div',{class:'g3'},F('Name',P('n')),F('ID',P('id')),F('Job',P('job'))),F('Description',T(b.d,v=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi].d=v),'Description…','d'+fi+'_'+ri+'_'+bi))),
+     E('div',{class:'bf'},E('div',{class:'g3'},F('Name',P('n')),F('ID',P('id')),F('Job',P('job'))),F('Description',RT(b.d,v=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi].d=v),'d'+fi+'_'+ri+'_'+bi))),
      X(()=>M('folders',s=>s.floors[fi].rooms[ri].bl.splice(bi,1))))}),
    HB('+ Add blok',()=>M('folders',s=>s.floors[fi].rooms[ri].bl.push({im:'',n:'',id:'',job:'',d:''}))))),
   HB('+ Add room',()=>M('folders',s=>s.floors[fi].rooms.push({n:'',ph:'',bl:[]}))))),HB('+ Add floor',()=>M('folders',s=>s.floors.push({n:'',rooms:[]}))))}
@@ -127,17 +146,21 @@ function foldersView(){const s=S.folders,F=(l,el)=>E('div',{class:'fld'},E('labe
 /* ---------- shell ---------- */
 const TI={Gate:'🚪',Discussion:'💬',Info:'ℹ️',Shop:'🛒',Index:'📖',Folders:'📁'};
 const TABS={Gate:gateView,Discussion:()=>chatView('disc',{type:'disc'}),Info:infoView,Shop:shopView,Index:indexView,Folders:foldersView};
-let DQ=0,PD=false,PEND=false;
+let DQ=0,PD=false,PEND=false,EDF=false;
+document.addEventListener('focusout',e=>{if(EDF&&e.target.isContentEditable){EDF=false;setTimeout(draw,60)}});
 function draw(){if(DQ)return;DQ=setTimeout(()=>{DQ=0;updTog();if(PD){PEND=true;return}drawNow()},16)}
 const pup=()=>{PD=false;setTimeout(()=>{if(PEND){PEND=false;draw()}},0)};
 addEventListener('pointerdown',()=>{PD=true},true);addEventListener('pointerup',pup,true);addEventListener('pointercancel',pup,true);
 document.addEventListener('visibilitychange',()=>draw());addEventListener('focus',()=>draw());
-function drawNow(){if(!ME){if(!db)return root.replaceChildren(E('p',{},'Could not connect to the database. Check the Firebase config.'));if(!root.querySelector('[data-auth]'))root.replaceChildren(authView());return}
- const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,v=a&&a.value,p=a&&a.selectionStart,y=scrollY,L=S.gate.lives;markRead();const ol=root.querySelector('.list'),atB=!ol||ol.scrollHeight-ol.scrollTop-ol.clientHeight<40,ot=ol?ol.scrollTop:0;
+const LK=()=>S.gate.locks||{};
+function tabBtn(t){const lk=!HOST&&t!='Gate'&&LK()[t],b=E('button',{class:(t==tab?'on':'')+(lk?' lk':''),disabled:lk,onclick:()=>{tab=t;draw()}},(lk?'🔒 ':'')+(TI[t]||'')+' '+t,lk?null:t=='Discussion'?bd(unread('disc')):t=='Gate'?bd(gateUn()):null);
+ return HOST&&t!='Gate'?E('span',{class:'tg'},b,E('button',{class:'lkb',title:LK()[t]?'Locked for players (click to unlock)':'Unlocked (click to lock for players)',onclick:()=>M('gate',g=>{g.locks=g.locks||{};g.locks[t]=!g.locks[t]})},LK()[t]?'🔒':'🔓')):b}
+function drawNow(){if(ME&&document.activeElement&&document.activeElement.isContentEditable){EDF=true;return}if(!ME){if(!db)return root.replaceChildren(E('p',{},'Could not connect to the database. Check the Firebase config.'));if(!root.querySelector('[data-auth]'))root.replaceChildren(authView());return}
+ const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,v=a&&a.value,p=a&&a.selectionStart,y=scrollY,L=S.gate.lives;if(!HOST&&tab!='Gate'&&LK()[tab]){tab='Gate';toast('The host locked that tab')}markRead();const ol=root.querySelector('.list'),atB=!ol||ol.scrollHeight-ol.scrollTop-ol.clientHeight<40,ot=ol?ol.scrollTop:0;
  root.replaceChildren(E('header',{},E('h1',{},'THATS NOT MY BLOK'),E('div',{class:'row'},E('span',{class:'lives',title:L+' lives'},L>0?'❤️'.repeat(Math.min(L,10))+(L>10?' ×'+L:''):'💀 0'),HR('−',()=>M('gate',g=>g.lives=Math.max(0,g.lives-1))),HR('+',()=>M('gate',g=>g.lives++)),avOf(ME.name)?E('img',{class:'av',src:avOf(ME.name)}):null,E('small',{},ME.name+(HOST?' (host)':'')),B('⚙',settings),
   B('📷 Profile',changePic),B('Log out',()=>{try{localStorage.removeItem('tnmb')}catch(e){}firebase.auth().signOut().then(()=>firebase.auth().signInAnonymously());ME=null;HOST=false;draw()}))),
-  E('div',{class:'tabs'},Object.keys(TABS).map(t=>E('button',{class:t==tab?'on':'',onclick:()=>{tab=t;draw()}},(TI[t]||'')+' '+t,t=='Discussion'?bd(unread('disc')):t=='Gate'?bd(gateUn()):null))),TABS[tab]());
- if(k){const n=root.querySelector('[data-k="'+k+'"]');if(n){n.value=v;n.focus();try{n.setSelectionRange(p,p)}catch(e){}}}{const nl=root.querySelector('.list');if(nl)nl.scrollTop=(atB||!ol||ol.dataset.ch!=nl.dataset.ch)?nl.scrollHeight:ot}scrollTo(0,y);{const n=SET.bdg?unread('disc')+gateUn():0;document.title=(n?'('+n+') ':'')+'THATS NOT MY BLOK'}
+  E('div',{class:'tabs'},Object.keys(TABS).map(tabBtn)),TABS[tab]());
+ if(k){const n=root.querySelector('[data-k="'+k+'"]');if(n){n.value=v;n.focus();try{n.setSelectionRange(p,p)}catch(e){}}}{const nl=root.querySelector('.list');if(nl)nl.scrollTo({top:(atB||!ol||ol.dataset.ch!=nl.dataset.ch)?nl.scrollHeight:ot,behavior:'instant'})}scrollTo({top:y,behavior:'instant'});{const n=SET.bdg?unread('disc')+gateUn():0;document.title=(n?'('+n+') ':'')+'THATS NOT MY BLOK'}
  const pop=$('#pop');pop.replaceChildren();if(HOST)CALLS.filter(c=>c.st=='ring').forEach(c=>{const rm=S.folders.floors.flatMap(f=>f.rooms.map(r=>({r,f}))).find(x=>x.r.ph&&x.r.ph==c.num);
   pop.append(E('div',{class:'card'},E('b',{},'📞 '+c.by+' is calling '+c.num),rm&&E('div',{class:'mu'},'Room '+rm.r.n+', floor '+rm.f.n),E('div',{class:'row'},B('Accept',()=>db.doc('calls/'+c.id).update({st:'on'}),'pri'),B('Decline',()=>db.doc('calls/'+c.id).update({st:'no'})))))})}
 setInterval(()=>{if(ME&&CALLS.some(c=>c.st=='end'))draw()},5000);
