@@ -99,13 +99,19 @@ function gateView(){const G=S.gate,r=G.round,d=G.draft,cs=chans(),cur=cs.find(c=
   PROBS(G),E('div',{class:'card'},E('h3',{},'📞 Phone'),E('div',{class:'row'},E('input',{id:'num','data-k':'num',placeholder:'Phone number'}),B('Call',()=>{const n=$('#num').value.trim();if(!n)return;db.collection('calls').doc().set({num:n,by:ME.name,st:'ring',t:Date.now()});toast('Calling '+n+'…');$('#num').value=''}))))}
 
 /* ---------- info / shop / index / folders ---------- */
-function infoView(){const s=S.info;return E('div',{},
- s.lists.map((L,li)=>E('div',{class:'card'},E('div',{class:'row'},I(L.t,v=>M('info',s=>s.lists[li].t=v),'List title','lt'+li),HB('Delete list',()=>M('info',s=>s.lists.splice(li,1)),'x')),
-  L.rows.map((r,i)=>E('div',{class:'row'},CK(r.c,v=>M('info',s=>s.lists[li].rows[i].c=v)),imgEd(r.im,id=>M('info',s=>s.lists[li].rows[i].im=id)),I(r.n,v=>M('info',s=>s.lists[li].rows[i].n=v),'Name','ln'+li+'_'+i),X(()=>M('info',s=>s.lists[li].rows.splice(i,1))))),
-  HB('+ Add blok (upload or pick previous)',()=>pick(id=>M('info',s=>s.lists[li].rows.push({im:id,n:'',c:false}))))))
- ,HB('+ Add another list',()=>M('info',s=>s.lists.push({t:'New list',rows:[]}))),
- E('div',{class:'card'},E('h3',{},'Items'),s.items.map((it,i)=>E('div',{class:'row'},I(it.n,v=>M('info',s=>s.items[i].n=v),'Item name','in'+i),I(it.a,v=>M('info',s=>s.items[i].a=v),'Amount','ia'+i),X(()=>M('info',s=>s.items.splice(i,1))))),HB('+ Add item slot',()=>M('info',s=>s.items.push({n:'',a:''})))),
- E('div',{class:'card'},E('h3',{},'Upgrades:'),s.upg.map((u,i)=>E('div',{class:'row'},'•',I(u,v=>M('info',s=>s.upg[i]=v),'Upgrade','up'+i),X(()=>M('info',s=>s.upg.splice(i,1))))),HB('+ Add upgrade',()=>M('info',s=>s.upg.push('')))))}
+function infoView(){const s=S.info,num=v=>/^-?\d+$/.test(String(v).trim()),step=(i,d)=>M('info',s=>s.items[i].a=String((+s.items[i].a)+d));
+ return E('div',{},
+  s.lists.map((L,li)=>E('section',{},E('div',{class:'sech'},I(L.t,v=>M('info',s=>s.lists[li].t=v),'List title','lt'+li,{class:'secname'}),E('span',{class:'cnt'},L.rows.filter(r=>r.c).length+' / '+L.rows.length+' checked'),HB('Delete list',()=>M('info',s=>s.lists.splice(li,1)),'x')),
+   E('div',{class:'chips'},L.rows.map((r,i)=>E('div',{class:'chip'+(r.c?' done':'')},imgEd(r.im,id=>M('info',s=>s.lists[li].rows[i].im=id)),E('div',{class:'cn'},I(r.n,v=>M('info',s=>s.lists[li].rows[i].n=v),'Name','ln'+li+'_'+i,{class:'cname'})),
+     E('label',{class:'cb',title:'Checked off'},E('input',{type:'checkbox',checked:r.c,disabled:!HOST,onchange:e=>M('info',s=>s.lists[li].rows[i].c=e.target.checked)})),X(()=>M('info',s=>s.lists[li].rows.splice(i,1))))),
+    ED()?E('button',{class:'chip add',onclick:()=>pick(id=>M('info',s=>s.lists[li].rows.push({im:id,n:'',c:false})))},'+ Add blok'):null))),
+  HB('+ Add another list',()=>M('info',s=>s.lists.push({t:'New list',rows:[]}))),
+  E('section',{},E('div',{class:'sech'},E('span',{class:'secname'},'🎒 Items'),E('span',{class:'cnt'},s.items.filter(x=>x.n||x.a).length+' used')),
+   E('div',{class:'inv'},s.items.map((it,i)=>(ED()||it.n||it.a)&&E('div',{class:'slot'},I(it.n,v=>M('info',s=>s.items[i].n=v),'Item name','in'+i,{class:'iname'}),
+     E('div',{class:'amt2'},HOST&&num(it.a)&&B('−',()=>step(i,-1)),I(it.a,v=>M('info',s=>s.items[i].a=v),'Amount','ia'+i,{class:'amtin'}),HOST&&num(it.a)&&B('+',()=>step(i,1))),X(()=>M('info',s=>s.items.splice(i,1)))))),HB('+ Add item slot',()=>M('info',s=>s.items.push({n:'',a:''})))),
+  E('section',{},E('div',{class:'sech'},E('span',{class:'secname'},'⬆️ Upgrades'),E('span',{class:'cnt'},s.upg.filter(Boolean).length+' upgrades')),
+   s.upg.map((u,i)=>(ED()||u)&&E('div',{class:'upg'},I(u,v=>M('info',s=>s.upg[i]=v),'Upgrade','up'+i,{class:'uname'}),X(()=>M('info',s=>s.upg.splice(i,1))))),HB('+ Add upgrade',()=>M('info',s=>s.upg.push('')))))}
+const qOf=it=>it.q??(it.b?1:0),bump=(si,i,d)=>M('shop',s=>{const t=s.secs[si].items[i],c=Math.max(0,qOf(t)+d);t.q=c;t.b=c>0});
 const OKT=new Set(['B','STRONG','I','EM','U','S','STRIKE','UL','OL','LI','BR','DIV','P','SPAN','H3','H4','FONT','MARK']);
 const STY=/^\s*(color|background-color|font-weight|font-style|text-decoration|text-decoration-line)\s*:\s*[#\w\s(),.%-]+$/i;
 function clean(h){const t=document.createElement('template');t.innerHTML=h;const w=n=>{[...n.childNodes].forEach(c=>{if(c.nodeType==3)return;if(c.nodeType!=1){c.remove();return}w(c);if(!OKT.has(c.tagName)){c.replaceWith(...c.childNodes);return}
@@ -121,10 +127,10 @@ function shopView(){const s=S.shop;return E('div',{},
  E('div',{class:'wallet'},s.cur.map((c,i)=>E('div',{class:'coin'},ED()?I(c.s,v=>M('shop',s=>s.cur[i].s=v),'Sym','cs'+i,{style:'width:60px'}):E('span',{class:'sym'},c.s),E('b',{class:'amt'},c.a),
   ED()&&E('input',{type:'number',placeholder:'amount',id:'cd'+i,'data-k':'cd'+i,style:'width:90px'}),HB('Add',()=>{const n=+$('#cd'+i).value||0;M('shop',s=>s.cur[i].a+=n)}),HB('Remove',()=>{const n=+$('#cd'+i).value||0;M('shop',s=>s.cur[i].a-=n)}),X(()=>M('shop',s=>s.cur.splice(i,1))))),HB('+ Currency',()=>M('shop',s=>s.cur.push({s:'🪙',a:0})))),
  s.secs.map((sc,si)=>E('section',{},E('div',{class:'sech'},I(sc.t,v=>M('shop',s=>s.secs[si].t=v),'Section name','st'+si,{class:'secname'}),E('span',{class:'cnt'},sc.items.length+(sc.items.length==1?' item':' items')),HB('Delete section',()=>M('shop',s=>s.secs.splice(si,1)),'x')),
-  E('div',{class:'shgrid'},sc.items.map((it,i)=>E('div',{class:'item'+(it.b?' bought':'')},
+  E('div',{class:'shgrid'},sc.items.map((it,i)=>E('div',{class:'item'+(qOf(it)?' bought':'')},
    E('div',{class:'ih'},I(it.n,v=>M('shop',s=>s.secs[si].items[i].n=v),'Item name','sn'+si+'_'+i,{class:'iname'}),I(it.c,v=>M('shop',s=>s.secs[si].items[i].c=v),'Cost','sc'+si+'_'+i,{class:'price'})),
    RT(it.d,v=>M('shop',s=>s.secs[si].items[i].d=v),'sd'+si+'_'+i),
-   E('div',{class:'if'},HOST?E('label',{class:'chk'},E('input',{type:'checkbox',checked:it.b,onchange:e=>M('shop',s=>s.secs[si].items[i].b=e.target.checked)}),' Bought'):(it.b?E('span',{class:'sold'},'✓ Bought'):E('span',{class:'mu'},'Available')),X(()=>M('shop',s=>s.secs[si].items.splice(i,1))))))),
+   E('div',{class:'if'},E('div',{class:'qty'},HOST&&B('−',()=>bump(si,i,-1)),E('span',{class:qOf(it)?'sold':'mu'},qOf(it)?'✓ Bought ×'+qOf(it):'Not bought yet'),HOST&&B('+',()=>bump(si,i,1))),X(()=>M('shop',s=>s.secs[si].items.splice(i,1))))))),
   HB('+ Add item',()=>M('shop',s=>s.secs[si].items.push({n:'',d:'',c:'',b:false}))))),HB('+ Add section',()=>M('shop',s=>s.secs.push({t:'Section',items:[]}))))}
 function indexView(){const s=S.index;return E('div',{},!s.secs.length&&E('p',{class:'empty'},ED()?'The index is empty. Add a section below.':'The index is empty.'),
  s.secs.map((sc,si)=>E('section',{},E('div',{class:'sech'},I(sc.t,v=>M('index',s=>s.secs[si].t=v),'Section name','xt'+si,{class:'secname'}),E('span',{class:'cnt'},sc.items.length+(sc.items.length==1?' entry':' entries')),HB('Delete section',()=>M('index',s=>s.secs.splice(si,1)),'x')),
