@@ -1,7 +1,7 @@
 const E=(t,a,...c)=>{const e=document.createElement(t);for(const k in a||{}){const v=a[k];if(v==null||v===false)continue;if(k=='class')e.className=v;else if(k.startsWith('on')||k=='value')e[k]=v;else if(k=='checked')e.checked=true;else e.setAttribute(k,v===true?'':v)}c.flat(9).forEach(x=>x!=null&&x!==false&&e.append(x.nodeType?x:document.createTextNode(x)));return e};
 const $=s=>document.querySelector(s),root=$('#app');
 let db,ME=null,HOST=false,tab='Gate',sub='main',REPLY=null,seen={};
-const DEF=()=>({gate:{lives:3,n:0,draft:{},round:null,chans:[]},info:{lists:[{t:'Bloks',rows:[]}],items:[{n:'',a:''},{n:'',a:''},{n:'',a:''}],upg:[]},shop:{cur:[],secs:[]},index:{secs:[]},folders:{floors:[]}});
+const DEF=()=>({gate:{lives:3,n:0,draft:{},round:null,chans:[]},info:{lists:[{t:'Bloks',rows:[]}],items:[{n:'',a:''},{n:'',a:''},{n:'',a:''}],upg:[]},shop:{cur:[],secs:[]},index:{secs:[]},folders:{floors:[]},badges:{list:[]}});
 let S=DEF(),IM={},BG={},PRE=[],MSG=[],CALLS=[],VOTES=[],ACC={};
 const toast=t=>{let c=$('#toasts');if(!c){c=E('div',{id:'toasts'});document.body.append(c)}const d=E('div',{class:'toast'},t);c.append(d);setTimeout(()=>d.remove(),4500)};
 let EDITON=true;try{EDITON=localStorage.getItem('tnmb_edit')!=='0'}catch(e){}
@@ -91,7 +91,7 @@ const hist=r=>({n:r.n,nm:r.nm,id:r.id,im:r.img,in:VOTES.filter(v=>v.r==r.n&&v.c=
 const ANN=G=>HOST&&E('div',{class:'card'},E('h3',{},'📢 Announcement (shows on every tab)'),E('div',{class:'row'},E('input',{value:G.banner||'',placeholder:'Type a message for everyone…','data-k':'ann',onchange:e=>M('gate',g=>g.banner=e.target.value)}),B('Clear',()=>M('gate',g=>g.banner=''))));
 const HIST=G=>HOST&&(G.history||[]).length?E('div',{class:'card'},E('h3',{},'📜 Round history'),G.history.slice().reverse().map((h,ri)=>{const i=G.history.length-1-ri;return E('div',{class:'row'},img(h.im),E('div',{},E('b',{},'Round '+h.n+(h.nm?' · '+h.nm:'')),h.id&&E('div',{class:'mu'},h.id),E('div',{class:'mu'},'Let in '+h.in+' · Deny '+h.no)),X(()=>M('gate',g=>g.history.splice(i,1))))})):null;
 const PROBS=G=>E('div',{class:'card'},E('h3',{},'⚠️ Problems'),(G.problems||[]).length?null:E('p',{class:'mu'},HOST?'No problems. Add one below.':'No problems right now.'),
- (G.problems||[]).map((p,i)=>E('div',{class:'row prob'+(p.f?' fixed':'')},HOST?E('input',{type:'checkbox',checked:p.f,title:'Mark fixed',onchange:e=>M('gate',g=>g.problems[i].f=e.target.checked)}):(p.f?'✅':'⚠️'),I(p.t,v=>M('gate',g=>g.problems[i].t=v),'Describe the problem…','pb'+i),X(()=>M('gate',g=>g.problems.splice(i,1))))),
+ (G.problems||[]).map((p,i)=>E('div',{class:'row prob'+(p.f?' fixed':''),'data-dg':'gate:problems','data-di':i},HOST?E('input',{type:'checkbox',checked:p.f,title:'Mark fixed',onchange:e=>M('gate',g=>g.problems[i].f=e.target.checked)}):(p.f?'✅':'⚠️'),I(p.t,v=>M('gate',g=>g.problems[i].t=v),'Describe the problem…','pb'+i),X(()=>M('gate',g=>g.problems.splice(i,1))))),
  HB('+ Add problem',()=>M('gate',g=>{(g.problems=g.problems||[]).push({t:'',f:false})})));
 function gateView(){const G=S.gate,r=G.round,d=G.draft,cs=chans(),cur=cs.find(c=>c.id==sub)||cs[0];
  const bar=E('div',{class:'tabs sub'},cs.map(c=>E('button',{class:c.id==cur.id?'on':'',onclick:()=>{sub=c.id;draw()}},c.label,c.id!='main'&&bd(unread(c.id)))));
@@ -111,16 +111,16 @@ function gateView(){const G=S.gate,r=G.round,d=G.draft,cs=chans(),cur=cs.find(c=
 /* ---------- info / shop / index / folders ---------- */
 function infoView(){const s=S.info,num=v=>/^-?\d+$/.test(String(v).trim()),step=(i,d)=>M('info',s=>s.items[i].a=String((+s.items[i].a)+d));
  return E('div',{},
-  s.lists.map((L,li)=>E('section',{},E('div',{class:'sech'},I(L.t,v=>M('info',s=>s.lists[li].t=v),'List title','lt'+li,{class:'secname'}),E('span',{class:'cnt'},L.rows.filter(r=>r.c).length+' / '+L.rows.length+' checked'),HB('Delete list',()=>M('info',s=>s.lists.splice(li,1)),'x')),
-   E('div',{class:'chips'},L.rows.map((r,i)=>E('div',{class:'chip'+(r.c?' done':'')},imgEd(r.im,id=>M('info',s=>s.lists[li].rows[i].im=id)),E('div',{class:'cn'},I(r.n,v=>M('info',s=>s.lists[li].rows[i].n=v),'Name','ln'+li+'_'+i,{class:'cname'})),
+  s.lists.map((L,li)=>E('section',{'data-dg':'info:lists','data-di':li},E('div',{class:'sech'},I(L.t,v=>M('info',s=>s.lists[li].t=v),'List title','lt'+li,{class:'secname'}),E('span',{class:'cnt'},L.rows.filter(r=>r.c).length+' / '+L.rows.length+' checked'),HB('Delete list',()=>M('info',s=>s.lists.splice(li,1)),'x')),
+   E('div',{class:'chips'},L.rows.map((r,i)=>E('div',{class:'chip'+(r.c?' done':''),'data-dg':'info:lists.'+li+'.rows','data-di':i,'data-h':1},imgEd(r.im,id=>M('info',s=>s.lists[li].rows[i].im=id)),E('div',{class:'cn'},I(r.n,v=>M('info',s=>s.lists[li].rows[i].n=v),'Name','ln'+li+'_'+i,{class:'cname'})),
      E('label',{class:'cb',title:'Checked off'},E('input',{type:'checkbox',checked:r.c,disabled:!HOST,onchange:e=>M('info',s=>s.lists[li].rows[i].c=e.target.checked)})),X(()=>M('info',s=>s.lists[li].rows.splice(i,1))))),
     ED()?E('button',{class:'chip add',onclick:()=>pick(id=>M('info',s=>s.lists[li].rows.push({im:id,n:'',c:false})))},'+ Add blok'):null))),
   HB('+ Add another list',()=>M('info',s=>s.lists.push({t:'New list',rows:[]}))),
   E('section',{},E('div',{class:'sech'},E('span',{class:'secname'},'🎒 Items'),E('span',{class:'cnt'},s.items.filter(x=>x.n||x.a).length+' used')),
-   E('div',{class:'inv'},s.items.map((it,i)=>(ED()||it.n||it.a)&&E('div',{class:'slot'},I(it.n,v=>M('info',s=>s.items[i].n=v),'Item name','in'+i,{class:'iname'}),
+   E('div',{class:'inv'},s.items.map((it,i)=>(ED()||it.n||it.a)&&E('div',{class:'slot','data-dg':'info:items','data-di':i,'data-h':1},I(it.n,v=>M('info',s=>s.items[i].n=v),'Item name','in'+i,{class:'iname'}),
      E('div',{class:'amt2'},HOST&&num(it.a)&&B('−',()=>step(i,-1)),I(it.a,v=>M('info',s=>s.items[i].a=v),'Amount','ia'+i,{class:'amtin'}),HOST&&num(it.a)&&B('+',()=>step(i,1))),X(()=>M('info',s=>s.items.splice(i,1)))))),HB('+ Add item slot',()=>M('info',s=>s.items.push({n:'',a:''})))),
   E('section',{},E('div',{class:'sech'},E('span',{class:'secname'},'⬆️ Upgrades'),E('span',{class:'cnt'},s.upg.filter(Boolean).length+' upgrades')),
-   s.upg.map((u,i)=>(ED()||u)&&E('div',{class:'upg'},I(u,v=>M('info',s=>s.upg[i]=v),'Upgrade','up'+i,{class:'uname'}),X(()=>M('info',s=>s.upg.splice(i,1))))),HB('+ Add upgrade',()=>M('info',s=>s.upg.push('')))))}
+   s.upg.map((u,i)=>(ED()||u)&&E('div',{class:'upg','data-dg':'info:upg','data-di':i},I(u,v=>M('info',s=>s.upg[i]=v),'Upgrade','up'+i,{class:'uname'}),X(()=>M('info',s=>s.upg.splice(i,1))))),HB('+ Add upgrade',()=>M('info',s=>s.upg.push('')))))}
 const qOf=it=>it.q??(it.b?1:0),bump=(si,i,d)=>M('shop',s=>{const t=s.secs[si].items[i],c=Math.max(0,qOf(t)+d);t.q=c;t.b=c>0});
 const OKT=new Set(['B','STRONG','I','EM','U','S','STRIKE','UL','OL','LI','BR','DIV','P','SPAN','H3','H4','FONT','MARK']);
 const STY=/^\s*(color|background-color|font-weight|font-style|text-decoration|text-decoration-line)\s*:\s*[#\w\s(),.%-]+$/i;
@@ -134,50 +134,71 @@ const RT=(v,f,k)=>{if(!ED()){const d=E('div',{class:'rt'});d.innerHTML=clean(v||
   sw('#e0b341','Gold'),sw('#ff5555','Red'),sw('#4cd964','Green'),sw('#5aa9ff','Blue'),cm('🖍','hiliteColor','#e0b34166','Highlight'),cm('✖','removeFormat',null,'Clear formatting')),ed)};
 function shopView(){const s=S.shop;return E('div',{},searchBox('shop'),
  !s.cur.length&&!s.secs.length&&E('p',{class:'empty'},ED()?'Nothing here yet. Add a currency or a shop section below.':'The shop is empty.'),
- E('div',{class:'wallet'},s.cur.map((c,i)=>E('div',{class:'coin'},ED()?I(c.s,v=>M('shop',s=>s.cur[i].s=v),'Sym','cs'+i,{style:'width:60px'}):E('span',{class:'sym'},c.s),E('b',{class:'amt'},c.a),
+ E('div',{class:'wallet'},s.cur.map((c,i)=>E('div',{class:'coin','data-dg':'shop:cur','data-di':i,'data-h':1},ED()?I(c.s,v=>M('shop',s=>s.cur[i].s=v),'Sym','cs'+i,{style:'width:60px'}):E('span',{class:'sym'},c.s),E('b',{class:'amt'},c.a),
   ED()&&E('input',{type:'number',placeholder:'amount',id:'cd'+i,'data-k':'cd'+i,style:'width:90px'}),HB('Add',()=>{const n=+$('#cd'+i).value||0;M('shop',s=>s.cur[i].a+=n)}),HB('Remove',()=>{const n=+$('#cd'+i).value||0;M('shop',s=>s.cur[i].a-=n)}),X(()=>M('shop',s=>s.cur.splice(i,1))))),HB('+ Currency',()=>M('shop',s=>s.cur.push({s:'🪙',a:0})))),
- s.secs.map((sc,si)=>(!QS.shop||sc.items.some(it=>hit(QS.shop,it.n,it.d,it.c)))&&E('section',{},E('div',{class:'sech'},I(sc.t,v=>M('shop',s=>s.secs[si].t=v),'Section name','st'+si,{class:'secname'}),E('span',{class:'cnt'},sc.items.length+(sc.items.length==1?' item':' items')),HB('Delete section',()=>M('shop',s=>s.secs.splice(si,1)),'x')),
-  E('div',{class:'shgrid'},sc.items.map((it,i)=>hit(QS.shop,it.n,it.d,it.c)&&E('div',{class:'item'+(qOf(it)?' bought':'')},
+ s.secs.map((sc,si)=>(!QS.shop||sc.items.some(it=>hit(QS.shop,it.n,it.d,it.c)))&&E('section',{'data-dg':'shop:secs','data-di':si},E('div',{class:'sech'},I(sc.t,v=>M('shop',s=>s.secs[si].t=v),'Section name','st'+si,{class:'secname'}),E('span',{class:'cnt'},sc.items.length+(sc.items.length==1?' item':' items')),HB('Delete section',()=>M('shop',s=>s.secs.splice(si,1)),'x')),
+  E('div',{class:'shgrid'},sc.items.map((it,i)=>hit(QS.shop,it.n,it.d,it.c)&&E('div',{class:'item'+(qOf(it)?' bought':''),'data-dg':'shop:secs.'+si+'.items','data-di':i,'data-h':1},
    E('div',{class:'ih'},I(it.n,v=>M('shop',s=>s.secs[si].items[i].n=v),'Item name','sn'+si+'_'+i,{class:'iname'}),I(it.c,v=>M('shop',s=>s.secs[si].items[i].c=v),'Cost','sc'+si+'_'+i,{class:'price'})),
    RT(it.d,v=>M('shop',s=>s.secs[si].items[i].d=v),'sd'+si+'_'+i),
    E('div',{class:'if'},E('div',{class:'qty'},HOST&&B('−',()=>bump(si,i,-1)),E('span',{class:qOf(it)?'sold':'mu'},qOf(it)?'✓ Bought ×'+qOf(it):'Not bought yet'),HOST&&B('+',()=>bump(si,i,1))),X(()=>M('shop',s=>s.secs[si].items.splice(i,1))))))),
   HB('+ Add item',()=>M('shop',s=>s.secs[si].items.push({n:'',d:'',c:'',b:false}))))),HB('+ Add section',()=>M('shop',s=>s.secs.push({t:'Section',items:[]}))))}
 function indexView(){const s=S.index;return E('div',{},searchBox('index'),!s.secs.length&&E('p',{class:'empty'},ED()?'The index is empty. Add a section below.':'The index is empty.'),
- s.secs.map((sc,si)=>(!QS.index||sc.items.some(it=>hit(QS.index,it.n,it.d)))&&E('section',{},E('div',{class:'sech'},I(sc.t,v=>M('index',s=>s.secs[si].t=v),'Section name','xt'+si,{class:'secname'}),E('span',{class:'cnt'},sc.items.length+(sc.items.length==1?' entry':' entries')),HB('Delete section',()=>M('index',s=>s.secs.splice(si,1)),'x')),
-  sc.items.map((it,i)=>hit(QS.index,it.n,it.d)&&E('div',{class:'entry'},E('div',{class:'eh'},I(it.n,v=>M('index',s=>s.secs[si].items[i].n=v),'Entry name','xn'+si+'_'+i,{class:'ename'}),X(()=>M('index',s=>s.secs[si].items.splice(i,1)))),RT(it.d,v=>M('index',s=>s.secs[si].items[i].d=v),'xd'+si+'_'+i))),
+ s.secs.map((sc,si)=>(!QS.index||sc.items.some(it=>hit(QS.index,it.n,it.d)))&&E('section',{'data-dg':'index:secs','data-di':si},E('div',{class:'sech'},I(sc.t,v=>M('index',s=>s.secs[si].t=v),'Section name','xt'+si,{class:'secname'}),E('span',{class:'cnt'},sc.items.length+(sc.items.length==1?' entry':' entries')),HB('Delete section',()=>M('index',s=>s.secs.splice(si,1)),'x')),
+  sc.items.map((it,i)=>hit(QS.index,it.n,it.d)&&E('div',{class:'entry','data-dg':'index:secs.'+si+'.items','data-di':i},E('div',{class:'eh'},I(it.n,v=>M('index',s=>s.secs[si].items[i].n=v),'Entry name','xn'+si+'_'+i,{class:'ename'}),X(()=>M('index',s=>s.secs[si].items.splice(i,1)))),RT(it.d,v=>M('index',s=>s.secs[si].items[i].d=v),'xd'+si+'_'+i))),
   HB('+ Add entry',()=>M('index',s=>s.secs[si].items.push({n:'',d:''}))))),HB('+ Add section',()=>M('index',s=>s.secs.push({t:'Section',items:[]}))))}
+function badgesView(){const s=S.badges,list=s.list||[],got=list.filter(b=>b.e).length;
+ return E('div',{},E('div',{class:'sech'},E('span',{class:'secname'},'🏅 Badges'),E('span',{class:'cnt'},got+' / '+list.length+' earned')),
+  !list.length&&E('p',{class:'empty'},ED()?'No badges yet. Add one below.':'No badges yet.'),
+  E('div',{class:'bgrid'},list.map((b,i)=>E('div',{class:'badge'+(b.e?' got':''),'data-dg':'badges:list','data-di':i,'data-h':1},
+   E('div',{class:'bicon'},b.im||ED()?imgEd(b.im,id=>M('badges',s=>s.list[i].im=id)):E('span',{class:'emo'},b.ic||'🏅'),ED()&&!b.im&&I(b.ic,v=>M('badges',s=>s.list[i].ic=v),'🏅','bi'+i,{class:'emoin'})),
+   I(b.n,v=>M('badges',s=>s.list[i].n=v),'Badge name','bn'+i,{class:'iname'}),
+   RT(b.d,v=>M('badges',s=>s.list[i].d=v),'bd'+i),
+   E('div',{class:'if'},HOST?E('label',{class:'chk'},E('input',{type:'checkbox',checked:b.e,onchange:e=>M('badges',s=>s.list[i].e=e.target.checked)}),' Earned'):(b.e?E('span',{class:'sold'},'✓ Earned'):E('span',{class:'mu'},'🔒 Locked')),X(()=>M('badges',s=>s.list.splice(i,1))))))),
+  HB('+ Add badge',()=>M('badges',s=>s.list.push({n:'',d:'',ic:'',im:'',e:false}))))}
 function notesView(){const K='tnmb_notes_'+ME.name.toLowerCase();let v='';try{v=localStorage.getItem(K)||''}catch(e){}
  return E('div',{class:'card'},E('h3',{},'📝 My notes'),E('p',{class:'mu'},'Private. Saved on this device only. The host and other players cannot see these.'),E('textarea',{class:'notes','data-k':'notes',value:v,placeholder:'Your theories: who seemed suspicious, which floor, what the problems were…',oninput:e=>{try{localStorage.setItem(K,e.target.value)}catch(er){}}}))}
 function foldersView(){const s=S.folders,F=(l,el)=>E('div',{class:'fld'},E('label',{},l),el);
- return E('div',{},!s.floors.length&&E('p',{class:'empty'},ED()?'No floors yet. Add one below.':'No floors yet.'),s.floors.map((f,fi)=>E('div',{class:'floor'},
+ return E('div',{},!s.floors.length&&E('p',{class:'empty'},ED()?'No floors yet. Add one below.':'No floors yet.'),s.floors.map((f,fi)=>E('div',{class:'floor','data-dg':'folders:floors','data-di':fi},
   E('div',{class:'fh'},E('span',{class:'tag'},'FLOOR'),I(f.n,v=>M('folders',s=>s.floors[fi].n=v),'#','fn'+fi,{class:'big'}),HB('Delete floor',()=>M('folders',s=>s.floors.splice(fi,1)),'x')),
-  f.rooms.map((r,ri)=>E('div',{class:'room'},
+  f.rooms.map((r,ri)=>E('div',{class:'room','data-dg':'folders:floors.'+fi+'.rooms','data-di':ri},
    E('div',{class:'rh'},E('span',{class:'tag'},'ROOM'),I(r.n,v=>M('folders',s=>s.floors[fi].rooms[ri].n=v),'#','rn'+fi+'_'+ri,{class:'big'}),E('span',{class:'mu'},'📞 Phone'),I(r.ph,v=>M('folders',s=>s.floors[fi].rooms[ri].ph=v),'Room phone number','rp'+fi+'_'+ri),X(()=>M('folders',s=>s.floors[fi].rooms.splice(ri,1)))),
    E('div',{class:'sec'},'Bloks in this room ('+r.bl.length+')'),
    r.bl.map((b,bi)=>{const P=k=>I(b[k],v=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi][k]=v),'',k+fi+'_'+ri+'_'+bi);
-    return E('div',{class:'blok'},E('div',{class:'bimg'},imgEd(b.im,id=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi].im=id))),
+    return E('div',{class:'blok','data-dg':'folders:floors.'+fi+'.rooms.'+ri+'.bl','data-di':bi},E('div',{class:'bimg'},imgEd(b.im,id=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi].im=id))),
      E('div',{class:'bf'},E('div',{class:'g3'},F('Name',P('n')),F('ID',P('id')),F('Job',P('job'))),F('Description',RT(b.d,v=>M('folders',s=>s.floors[fi].rooms[ri].bl[bi].d=v),'d'+fi+'_'+ri+'_'+bi))),
      X(()=>M('folders',s=>s.floors[fi].rooms[ri].bl.splice(bi,1))))}),
    HB('+ Add blok',()=>M('folders',s=>s.floors[fi].rooms[ri].bl.push({im:'',n:'',id:'',job:'',d:''}))))),
   HB('+ Add room',()=>M('folders',s=>s.floors[fi].rooms.push({n:'',ph:'',bl:[]}))))),HB('+ Add floor',()=>M('folders',s=>s.floors.push({n:'',rooms:[]}))))}
 
 /* ---------- shell ---------- */
-const TI={Gate:'🚪',Discussion:'💬',Info:'ℹ️',Shop:'🛒',Index:'📖',Folders:'📁',Notes:'📝'};
-const TABS={Gate:gateView,Discussion:()=>chatView('disc',{type:'disc'}),Info:infoView,Shop:shopView,Index:indexView,Folders:foldersView,Notes:notesView};
+const TI={Gate:'🚪',Discussion:'💬',Info:'ℹ️',Shop:'🛒',Index:'📖',Folders:'📁',Badges:'🏅',Notes:'📝'};
+const TABS={Gate:gateView,Discussion:()=>chatView('disc',{type:'disc'}),Info:infoView,Shop:shopView,Index:indexView,Badges:badgesView,Folders:foldersView,Notes:notesView};
 let DQ=0,PD=false,PEND=false,EDF=false;
 document.addEventListener('focusout',e=>{if(EDF&&e.target.isContentEditable){EDF=false;setTimeout(draw,60)}});
-function draw(){if(DQ)return;DQ=setTimeout(()=>{DQ=0;updTog();if(PD){PEND=true;return}drawNow()},16)}
+function draw(){if(DQ)return;DQ=setTimeout(()=>{DQ=0;updTog();if(PD||DG){PEND=true;return}drawNow()},16)}
 const pup=()=>{PD=false;setTimeout(()=>{if(PEND){PEND=false;draw()}},0)};
 addEventListener('pointerdown',()=>{PD=true},true);addEventListener('pointerup',pup,true);addEventListener('pointercancel',pup,true);
 document.addEventListener('visibilitychange',()=>draw());addEventListener('focus',()=>draw());
+let DG=null;
+function sortable(el,grp,i,mv,o={}){if(!ED())return el;el.classList.add('dg');el.dataset.h=o.horiz?'1':'0';
+ if(o.bare)el.draggable=true;else el.prepend(E('span',{class:'grip',title:'Drag to reorder',onmousedown:()=>{el.draggable=true},onmouseup:()=>{if(!DG)el.draggable=false}},'⠿'));
+ const after=e=>{const r=el.getBoundingClientRect();return o.horiz?e.clientX>r.left+r.width/2:e.clientY>r.top+r.height/2};
+ el.addEventListener('dragstart',e=>{if(!el.draggable)return;e.stopPropagation();DG={grp,i};e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','x')}catch(_){}el.classList.add('dragging')});
+ el.addEventListener('dragend',()=>{el.draggable=!!o.bare;el.classList.remove('dragging');DG=null;document.querySelectorAll('[data-ins]').forEach(n=>n.removeAttribute('data-ins'));setTimeout(()=>{if(PEND){PEND=false;draw()}},0)});
+ el.addEventListener('dragover',e=>{if(!DG||DG.grp!=grp)return;e.preventDefault();e.stopPropagation();document.querySelectorAll('[data-ins]').forEach(n=>n!==el&&n.removeAttribute('data-ins'));el.dataset.ins=after(e)?'a':'b'});
+ el.addEventListener('drop',e=>{if(!DG||DG.grp!=grp)return;e.preventDefault();e.stopPropagation();const f=DG.i;let t=i+(after(e)?1:0);if(f<t)t--;DG=null;document.querySelectorAll('[data-ins]').forEach(n=>n.removeAttribute('data-ins'));if(f!=t)mv(f,t)});
+ return el}
+function initSortEl(el){const g=el.dataset.dg,c=g.indexOf(':'),key=g.slice(0,c),path=g.slice(c+1);sortable(el,g,+el.dataset.di,(f,t)=>M(key,s=>{const a=path.split('.').reduce((x,p)=>x[p],s);a.splice(t,0,a.splice(f,1)[0])}),{horiz:el.dataset.h=='1'})}
+const tabNames=()=>{const o=(S.gate.tabOrder||[]).filter(t=>TABS[t]);return[...o,...Object.keys(TABS).filter(t=>!o.includes(t))]};
 const LK=()=>S.gate.locks||{};
-function tabBtn(t){const lk=!HOST&&t!='Gate'&&LK()[t],b=E('button',{class:(t==tab?'on':'')+(lk?' lk':''),disabled:lk,onclick:()=>{tab=t;draw()}},(lk?'🔒 ':'')+(TI[t]||'')+' '+t,lk?null:t=='Discussion'?bd(unread('disc')):t=='Gate'?bd(gateUn()):null);
+function tabBtn(t,i){return sortable(tabBtn0(t),'tabs',i,(f,to)=>M('gate',g=>{const a=tabNames();a.splice(to,0,a.splice(f,1)[0]);g.tabOrder=a}),{bare:1,horiz:1})}
+function tabBtn0(t){const lk=!HOST&&t!='Gate'&&LK()[t],b=E('button',{class:(t==tab?'on':'')+(lk?' lk':''),disabled:lk,onclick:()=>{tab=t;draw()}},(lk?'🔒 ':'')+(TI[t]||'')+' '+t,lk?null:t=='Discussion'?bd(unread('disc')):t=='Gate'?bd(gateUn()):null);
  return HOST&&t!='Gate'?E('span',{class:'tg'},b,E('button',{class:'lkb',title:LK()[t]?'Locked for players (click to unlock)':'Unlocked (click to lock for players)',onclick:()=>M('gate',g=>{g.locks=g.locks||{};g.locks[t]=!g.locks[t]})},LK()[t]?'🔒':'🔓')):b}
 function drawNow(){if(ME&&document.activeElement&&document.activeElement.isContentEditable){EDF=true;return}if(!ME){if(!db)return root.replaceChildren(E('p',{},'Could not connect to the database. Check the Firebase config.'));if(!root.querySelector('[data-auth]'))root.replaceChildren(authView());return}
  const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,v=a&&a.value,p=a&&a.selectionStart,y=scrollY,L=S.gate.lives;if(!HOST&&tab!='Gate'&&LK()[tab]){tab='Gate';toast('The host locked that tab')}markRead();const ol=root.querySelector('.list'),atB=!ol||ol.scrollHeight-ol.scrollTop-ol.clientHeight<40,ot=ol?ol.scrollTop:0;
  root.replaceChildren(E('header',{},E('h1',{},'THATS NOT MY BLOK'),E('div',{class:'row'},E('span',{class:'lives',title:L+' lives'},L>0?'❤️'.repeat(Math.min(L,10))+(L>10?' ×'+L:''):'💀 0'),HR('−',()=>M('gate',g=>g.lives=Math.max(0,g.lives-1))),HR('+',()=>M('gate',g=>g.lives++)),avOf(ME.name)?E('img',{class:'av',src:avOf(ME.name)}):null,E('small',{},ME.name+(HOST?' (host)':'')),B('⚙',settings),
   B('📷 Profile',changePic),B('Log out',()=>{try{localStorage.removeItem('tnmb')}catch(e){}firebase.auth().signOut().then(()=>firebase.auth().signInAnonymously());ME=null;HOST=false;draw()}))),
-  S.gate.banner&&E('div',{class:'banner'},'📢 '+S.gate.banner),E('div',{class:'tabs'},Object.keys(TABS).map(tabBtn)),TABS[tab]());
+  S.gate.banner&&E('div',{class:'banner'},'📢 '+S.gate.banner),E('div',{class:'tabs'},tabNames().map(tabBtn)),TABS[tab]());if(ED())root.querySelectorAll('[data-dg]').forEach(initSortEl);
  if(k){const n=root.querySelector('[data-k="'+k+'"]');if(n){n.value=v;n.focus();try{n.setSelectionRange(p,p)}catch(e){}}}{const nl=root.querySelector('.list');if(nl)nl.scrollTo({top:(atB||!ol||ol.dataset.ch!=nl.dataset.ch)?nl.scrollHeight:ot,behavior:'instant'})}scrollTo({top:y,behavior:'instant'});{const n=SET.bdg?unread('disc')+gateUn():0;document.title=(n?'('+n+') ':'')+'THATS NOT MY BLOK'}
  const pop=$('#pop');pop.replaceChildren();if(HOST)CALLS.filter(c=>c.st=='ring').forEach(c=>{const rm=S.folders.floors.flatMap(f=>f.rooms.map(r=>({r,f}))).find(x=>x.r.ph&&x.r.ph==c.num);
   pop.append(E('div',{class:'card'},E('b',{},'📞 '+c.by+' is calling '+c.num),rm&&E('div',{class:'mu'},'Room '+rm.r.n+', floor '+rm.f.n),E('div',{class:'row'},B('Accept',()=>db.doc('calls/'+c.id).update({st:'on'}),'pri'),B('Decline',()=>db.doc('calls/'+c.id).update({st:'no'})))))})}
